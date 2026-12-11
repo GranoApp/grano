@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script src="first.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>GRANO.</title>
+  <meta name="description" content="GRANO. Contador de calorías web, gratuito, sin cuentas, sin anuncios y de código abierto.">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="GRANO">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- En ordenador: póster fijo a la izquierda (fecha, lienzo, vistas, cifras) y diario a la derecha.
+       En el móvil estos contenedores no existen para el diseño (display: contents). -->
+  <div class="dk">
+  <div class="dk-poster">
+  <header class="top">
+    <span aria-hidden="true"></span>
+    <button class="nav" id="prevDay" aria-label="Día anterior">←</button>
+    <button class="day" id="dayLabel" aria-label="Abrir calendario" aria-expanded="false" aria-controls="cal">
+      <span class="day-main" id="dayMain">Hoy</span>
+      <span class="day-sub mono"><span id="daySub"></span> <i class="caret" aria-hidden="true">▾</i></span>
+    </button>
+    <button class="nav" id="nextDay" aria-label="Día siguiente">→</button>
+    <button class="nav top-settings" id="topSettings" type="button" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></g><g fill="currentColor" stroke="#000" stroke-width="2"><circle cx="8" cy="6" r="3"/><circle cx="16" cy="12" r="3"/><circle cx="10" cy="18" r="3"/></g></svg>
+    </button>
+  </header>
+
+  <!-- Calendario desplegable -->
+  <section class="cal" id="cal" hidden aria-label="Calendario">
+    <div class="cal-head">
+      <button class="nav" id="calPrev" aria-label="Mes anterior">←</button>
+      <h2 class="cal-month" id="calMonth"></h2>
+      <button class="nav" id="calNext" aria-label="Mes siguiente">→</button>
+    </div>
+    <div class="cal-week mono" id="calWeek" aria-hidden="true"></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend mono" aria-hidden="true">
+      <span><i class="lg dot-s"></i>Por debajo</span><span><i class="lg dot-f"></i>En objetivo</span><span><i class="lg dot-o"></i>Por encima</span><span><i class="lg ring"></i>Ayuno</span>
+    </div>
+    <dl class="cal-stats" id="calStats"></dl>
+    <div class="cal-actions">
+      <button class="btn ghost-w" type="button" id="calToday">Ir a hoy</button>
+      <button class="btn solid-w" type="button" id="calClose">Cerrar</button>
+    </div>
+  </section>
+
+  <section class="hero">
+    <canvas id="field" aria-label="Visualización de las calorías del día" role="img"></canvas>
+  </section>
+
+  <nav class="modes mono" id="modes" aria-label="Tipo de visualización"></nav>
+
+  <section class="stats">
+    <div class="stat">
+      <span class="label mono">Consumido</span>
+      <span class="big" id="eatenValue">0</span>
+    </div>
+    <span class="of serif-it">de</span>
+    <div class="stat">
+      <span class="label mono">Objetivo</span>
+      <span class="big outline" id="goalValue">0</span>
+    </div>
+  </section>
+
+    <p class="dk-keys mono" aria-label="Atajos de teclado">
+      <span><kbd>←</kbd><kbd>→</kbd> Día</span><span><kbd>1–4</kbd> Vista</span><span><kbd>N</kbd> Añadir</span><span><kbd>C</kbd> Calendario</span>
+    </p>
+  </div>
+
+  <div class="dk-diary">
+  <section class="fast" id="fast" aria-labelledby="fastTitle">
+    <div class="fast-head">
+      <h2 class="fast-title" id="fastTitle" data-i18n="@fastTitle">Ayuno <em>intermitente</em></h2>
+      <button class="fast-proto mono" id="fastProto" type="button">16:8 ▾</button>
+    </div>
+    <div class="fast-body">
+      <canvas class="fast-ring" id="fastRing" aria-hidden="true"></canvas>
+      <div class="fast-info">
+        <span class="mono label-s" id="fastState">Sin ayuno</span>
+        <span class="fast-time" id="fastTime">00:00:00</span>
+        <span class="mono note" id="fastSub"></span>
+        <span class="fast-stage serif-it" id="fastStage"></span>
+      </div>
+    </div>
+    <!-- Fases: la actual, una línea de tiempo con todas y el detalle de la que elijas -->
+    <div class="fp" id="fastPhases">
+      <div class="fp-now" id="fpNow"></div>
+      <div class="fp-line" id="fpLine" role="group" aria-label="Fases del ayuno"></div>
+      <div class="fp-detail" id="fpDetail" aria-live="polite"></div>
+    </div>
+    <div class="fast-actions">
+      <button class="btn solid-w" type="button" id="fastToggle">Empezar ayuno</button>
+      <button class="btn ghost-w" type="button" id="fastOpen">Historial</button>
+    </div>
+  </section>
+
+  <div id="meals"></div>
+  </div>
+  </div>
+
+  <!-- Móvil: pantalla de ajustes (el formulario se mueve aquí desde la hoja). -->
+  <section class="screen-settings" id="settingsScreen" aria-label="Ajustes"></section>
+
+  <section class="donate" id="donate" aria-labelledby="donateTitle">
+    <div class="donate-body">
+      <span class="mono label-s">Apoya el proyecto</span>
+      <h2 class="donate-title" id="donateTitle" data-i18n="@donateTitle">GRANO es <em>gratis</em>.<br>Siempre.</h2>
+      <p class="donate-text serif-it">Sin anuncios, sin suscripciones y sin vender tus datos. Y de código abierto: cualquiera puede ver cómo funciona, comprobar qué hace con sus datos y proponer mejoras. Si te ayuda, puedes apoyarlo con una donación voluntaria: cada grano cuenta.</p>
+      <p class="donate-oss mono"><span>Código abierto · AGPL-3.0</span><a data-source hidden rel="noopener">Ver el código →</a></p>
+      <div class="donate-links" id="donateLinks"></div>
+      <canvas class="donate-field" id="donateField" aria-hidden="true"></canvas>
+      <p class="note mono" data-i18n="@donateNote">Las donaciones son voluntarias y no desbloquean nada: la app es gratis para todo el mundo. Una parte va a su creador y la mayor parte, a mantenerla y mejorarla (GRANO no es una entidad sin ánimo de lucro). Se gestionan en una plataforma externa con su propia política de privacidad. <a href="legal/terminos.html#donaciones">Condiciones</a>.</p>
+    </div>
+  </section>
+
+  <section class="brand" aria-label="GRANO">
+    <span class="brand-word">GRANO<i class="brand-dot"></i></span>
+    <span class="brand-tag serif-it">cada grano cuenta</span>
+  </section>
+
+  <footer class="foot mono">
+    <button id="openSettings">Ajustes</button>
+    <label class="lang-pick"><span class="sr-only">Idioma</span><select id="langSelect" aria-label="Idioma"></select></label>
+    <span>USDA · Open Food Facts · AESAN · IA</span>
+  </footer>
+  <nav class="legal-links mono" aria-label="Información legal">
+    <a href="legal/aviso-legal.html">Aviso legal</a>
+    <a href="legal/privacidad.html">Privacidad</a>
+    <a href="legal/cookies.html">Cookies</a>
+    <a href="legal/terminos.html">Términos</a>
+    <a href="legal/ciencia.html">Ciencia</a>
+    <a data-source hidden rel="noopener">Código</a>
+  </nav>
+
+  <!-- Móvil: barra de navegación inferior con tres pantallas -->
+  <nav class="tabbar" id="tabbar" aria-label="Secciones">
+    <i class="tabbar-ink" aria-hidden="true"></i>
+    <button type="button" data-tab="hoy" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="7.5" cy="9" r="1.6"/><circle cx="16.5" cy="9" r="1.6"/><circle cx="12" cy="12" r="2.2"/><circle cx="7.5" cy="15" r="1.6"/><circle cx="16.5" cy="15" r="1.6"/><circle cx="12" cy="19" r="1.6"/></g></svg>
+      <span>Hoy</span>
+    </button>
+    <button type="button" data-tab="ayuno">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.4"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+      <span>Ayuno</span>
+    </button>
+    <button type="button" data-tab="ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M3 12h18M3 18h18"/></g><g fill="currentColor"><circle cx="8" cy="6" r="2.4"/><circle cx="16" cy="12" r="2.4"/><circle cx="10" cy="18" r="2.4"/></g></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
+  <button class="fab" id="openAdd" aria-label="Añadir comida"><span>+</span></button>
+
+  <!-- Hoja para añadir (pantalla completa en blanco) -->
+  <dialog id="addSheet" class="sheet">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <label class="meal-pick mono">
+          <span>Añadir a</span>
+          <select id="mealSelect" aria-label="Tipo de comida"></select>
+        </label>
+        <button class="close mono" data-close aria-label="Cerrar">Cerrar ✕</button>
+      </div>
+
+      <nav class="tabs mono" role="tablist">
+        <button role="tab" data-tab="ai" aria-selected="true">IA</button>
+        <button role="tab" data-tab="search">Buscar</button>
+        <button role="tab" data-tab="barcode" data-i18n="@tabCode">Código</button>
+        <button role="tab" data-tab="manual">Manual</button>
+        <span class="tab-ink" aria-hidden="true"></span>
+      </nav>
+
+      <section class="tab-panel" data-panel="ai">
+        <h2 class="display" data-i18n="@hAi">¿Qué has <em>comido</em>?</h2>
+        <textarea id="aiText" rows="3" maxlength="600"
+          placeholder="150 g de arroz cocido, 200 g de pollo a la plancha y un plátano"></textarea>
+        <button class="btn solid wide" id="aiRun"><span class="btn-text">Calcular</span></button>
+        <p class="note mono">La IA reconoce alimentos y gramos. Las kcal salen de USDA FoodData Central. Revisa siempre el resultado.</p>
+        <div id="aiResults"></div>
+      </section>
+
+      <section class="tab-panel" data-panel="search" hidden>
+        <h2 class="display" data-i18n="@hSearch">Buscar <em>producto</em></h2>
+        <form id="searchForm" class="row">
+          <input id="searchInput" type="search" placeholder="yogur griego, galletas…" minlength="2" maxlength="80" required>
+          <button class="btn solid" type="submit">Buscar</button>
+        </form>
+        <ul class="list" id="searchResults"></ul>
+      </section>
+
+      <section class="tab-panel" data-panel="barcode" hidden>
+        <h2 class="display" data-i18n="@hBarcode">Código de <em>barras</em></h2>
+        <button class="btn solid wide" id="scanStart">Escanear con la cámara</button>
+        <div class="scanner" id="scanner" hidden>
+          <div class="scan-frame"><video id="scanVideo" playsinline muted></video><i class="scan-line"></i></div>
+          <button class="btn wide" id="scanStop">Detener</button>
+        </div>
+        <form id="barcodeForm" class="row">
+          <input id="barcodeInput" inputmode="numeric" pattern="\d{6,14}" placeholder="o escribe el código" required>
+          <button class="btn" type="submit">Buscar</button>
+        </form>
+        <p class="note mono" id="barcodeStatus"></p>
+      </section>
+
+      <section class="tab-panel" data-panel="manual" hidden>
+        <h2 class="display" data-i18n="@hManual">A <em>mano</em></h2>
+        <form id="manualForm" class="stack">
+          <label class="field"><span class="mono">Nombre</span><input id="manName" required maxlength="80"></label>
+          <div class="row">
+            <label class="field"><span class="mono">Gramos</span><input id="manGrams" type="number" inputmode="decimal" min="1" max="5000" step="any" required></label>
+            <label class="field"><span class="mono">kcal / 100 g</span><input id="manKcal" type="number" inputmode="decimal" min="0" max="950" step="any" required></label>
+          </div>
+          <button class="btn solid wide" type="submit">Añadir</button>
+        </form>
+      </section>
+
+      <section class="confirm" id="confirmBox" hidden>
+        <div class="confirm-name serif" id="confirmName"></div>
+        <div class="confirm-meta mono" id="confirmMeta"></div>
+        <div class="row">
+          <label class="field"><span class="mono">Gramos</span><input id="confirmGrams" type="number" inputmode="decimal" min="1" max="5000" step="any" value="100"></label>
+          <div class="confirm-kcal"><span class="big-ink" id="confirmKcal">0</span><span class="mono">kcal</span></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="confirmCancel">Cancelar</button>
+          <button class="btn solid" id="confirmAdd">Añadir</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="editSheet" class="sheet card">
+    <form id="editForm" class="stack" method="dialog">
+      <span class="mono label-s">Editar</span>
+      <h2 class="display small" id="editTitle"></h2>
+      <div class="row">
+        <label class="field"><span class="mono">Gramos</span><input id="editGrams" type="number" inputmode="decimal" min="1" max="5000" step="any" required></label>
+        <label class="field"><span class="mono">kcal / 100 g</span><input id="editKcal" type="number" inputmode="decimal" min="0" max="950" step="any" required></label>
+      </div>
+      <div class="row">
+        <button class="btn" type="button" id="editDelete">Eliminar</button>
+        <button class="btn" type="button" data-close>Cancelar</button>
+        <button class="btn solid" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="fastSheet" class="sheet card">
+    <form class="stack" method="dialog" id="fastForm">
+      <div class="sheet-head"><h2 class="display small">Ayuno</h2><button class="close mono" type="button" data-close>Cerrar ✕</button></div>
+      <p class="warn" id="fastWarn">El ayuno intermitente no es adecuado para todo el mundo. Evítalo o consúltalo antes con un profesional sanitario si estás embarazada o en lactancia, tienes diabetes u otra enfermedad, tomas medicación, eres menor de edad o tienes o has tenido un trastorno de la conducta alimentaria.</p>
+
+      <span class="mono label-s">Protocolo (horas de ayuno : horas para comer)</span>
+      <div class="pick" id="fastPick"></div>
+      <label class="field" id="fastCustomWrap" hidden><span class="mono">Horas de ayuno (10–48)</span><input id="fastCustom" type="number" inputmode="numeric" min="10" max="48" step="1"></label>
+      <label class="field"><span class="mono">Hora a la que empiezas a comer</span><input id="fastWindow" type="time" step="900"></label>
+      <p class="note mono" id="fastWindowNote"></p>
+
+      <div id="fastCurrent" hidden>
+        <label class="field"><span class="mono">Inicio del ayuno actual (corrígelo si empezaste antes)</span><input id="fastStart" type="datetime-local"></label>
+      </div>
+      <button class="btn solid wide" type="submit">Guardar</button>
+
+      <span class="mono label-s">Tus números</span>
+      <dl class="fast-stats" id="fastStats"></dl>
+
+      <span class="mono label-s">Últimos ayunos</span>
+      <div class="fast-bars" id="fastBars"></div>
+
+      <span class="mono label-s">Fases aproximadas</span>
+      <ol class="fast-stages" id="fastStages"></ol>
+      <p class="note mono" data-i18n="@fastNote">Orientativo: el momento de cada fase varía mucho entre personas. Bebe agua durante el ayuno. Según las revisiones más recientes, el ayuno intermitente ayuda a perder peso de forma parecida a comer algo menos cada día, no más. <a href="legal/ciencia.html">Fuentes</a>.</p>
+
+      <span class="mono label-s">Historial</span>
+      <ul class="fast-history" id="fastHistory"></ul>
+    </form>
+  </dialog>
+
+  <dialog id="settingsSheet" class="sheet card">
+    <form id="settingsForm" class="stack" method="dialog">
+      <div class="sheet-head"><h2 class="display small">Ajustes</h2><button class="close mono" type="button" data-close>Cerrar ✕</button></div>
+      <div class="profile-card" id="profileCard"></div>
+      <button class="btn wide" type="button" id="editProfile">Editar perfil y recalcular</button>
+      <label class="field"><span class="mono">Objetivo diario (kcal) · puedes ajustarlo a mano</span><input id="setGoal" type="number" inputmode="numeric" min="500" max="10000" step="1" required></label>
+      <label class="field"><span class="mono">Código de acceso (si lo configuraste en el servidor)</span><input id="setCode" type="password" autocomplete="off" maxlength="100"></label>
+      <button class="btn solid wide" type="submit">Guardar</button>
+      <p class="note mono">Tus datos solo se guardan en este dispositivo. Haz copias de seguridad de vez en cuando.</p>
+      <div class="row">
+        <button class="btn" type="button" id="exportData">Exportar copia</button>
+        <label class="btn file-btn">Importar copia<input type="file" id="importData" accept="application/json,.json" hidden></label>
+      </div>
+      <button class="btn wide" type="button" id="soundToggle" aria-pressed="true">Sonidos: activados</button>
+      <button class="btn wide" type="button" id="wipeData">Borrar todos mis datos</button>
+      <p class="note mono" data-i18n="@credits">Datos: Open Food Facts (ODbL; productos de más de 180 países), USDA FoodData Central (dominio público; alimentos genéricos y productos de marca) y AESAN (alimentos comercializados en España, 2022). IA: Cloudflare Workers AI. Fuentes: Archivo, Instrument Serif y JetBrains Mono (OFL). Código abierto bajo AGPL-3.0<a data-source hidden rel="noopener"> (ver código)</a>. <a href="legal/ciencia.html">Ciencia y fuentes</a> · <a href="legal/privacidad.html">Privacidad</a> · <a href="legal/terminos.html">Términos</a></p>
+    </form>
+  </dialog>
+
+  <!-- Registro inicial: perfil para estimar las calorías diarias -->
+  <dialog id="onboard" class="sheet onboard" aria-labelledby="obTitle">
+    <div class="ob-top">
+      <div class="ob-dots" id="obDots" aria-hidden="true"></div>
+      <button class="ob-back mono" id="obBack" type="button">← Atrás</button>
+    </div>
+
+    <section class="ob-step" data-step="welcome">
+      <div class="ob-lang"><span class="mono label-s">Bienvenida</span><select id="obLang" class="mono" aria-label="Idioma"></select></div>
+      <h2 class="ob-title" id="obTitle">GRANO<i class="brand-dot"></i></h2>
+      <p class="ob-lead serif-it">Un contador de calorías sin ruido. Antes de empezar, cinco datos para calcular cuánta energía necesitas al día.</p>
+      <ul class="ob-points mono">
+        <li>Tus datos se quedan en este dispositivo</li>
+        <li>Sin cuentas, sin anuncios, sin suscripción</li>
+        <li>Código abierto: puedes ver cómo funciona</li>
+        <li>Es una estimación, no un consejo médico</li>
+      </ul>
+      <label class="ob-check"><input type="checkbox" id="obAccept"> <span data-i18n="@obAccept">He leído y acepto los <a href="legal/terminos.html" target="_blank" rel="noopener">términos</a> y la <a href="legal/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
+      <button class="btn solid-w wide" type="button" data-next>Empezar</button>
+    </section>
+
+    <section class="ob-step" data-step="you" hidden>
+      <span class="mono label-s">01 · Sobre ti</span>
+      <h2 class="ob-q" data-i18n="@qSex">Sexo <em>biológico</em></h2>
+      <div class="ob-options two" data-group="sex">
+        <button type="button" data-value="f">Mujer</button>
+        <button type="button" data-value="m">Hombre</button>
+      </div>
+      <p class="note mono">La fórmula de Mifflin-St Jeor usa el sexo biológico para estimar el metabolismo basal.</p>
+      <h2 class="ob-q">Edad</h2>
+      <div class="ob-number"><input id="obAge" type="number" inputmode="numeric" min="14" max="100" step="1" value="30"><span class="mono">años</span></div>
+      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+    </section>
+
+    <section class="ob-step" data-step="height" hidden>
+      <span class="mono label-s">02 · Altura</span>
+      <h2 class="ob-q" data-i18n="@qHeight">¿Cuánto <em>mides</em>?</h2>
+      <div class="unit-switch mono" data-unit="height" role="group" aria-label="Unidad de altura"><button type="button" data-u="cm">cm</button><button type="button" data-u="ft">ft · in</button></div>
+      <div class="ob-number xl" data-u="cm"><input id="obHeight" type="number" inputmode="decimal" min="120" max="230" step="1" value="170"><span class="mono">cm</span></div>
+      <div class="ob-number xl ft" data-u="ft" hidden><input id="obFt" type="number" inputmode="numeric" min="3" max="7" step="1" value="5" aria-label="Pies"><span class="mono">ft</span><input id="obIn" type="number" inputmode="numeric" min="0" max="11" step="1" value="7" aria-label="Pulgadas"><span class="mono">in</span></div>
+      <input class="ruler" id="obHeightR" type="range" min="120" max="230" step="1" value="170" aria-label="Altura en centímetros">
+      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+    </section>
+
+    <section class="ob-step" data-step="weight" hidden>
+      <span class="mono label-s">03 · Peso</span>
+      <h2 class="ob-q" data-i18n="@qWeight">¿Cuánto <em>pesas</em>?</h2>
+      <div class="unit-switch mono" data-unit="weight" role="group" aria-label="Unidad de peso"><button type="button" data-u="kg">kg</button><button type="button" data-u="lb">lb</button></div>
+      <div class="ob-number xl"><input id="obWeight" type="number" inputmode="decimal" min="30" max="300" step="0.1" value="70"><span class="mono" id="obWeightU">kg</span></div>
+      <input class="ruler" id="obWeightR" type="range" min="30" max="200" step="0.5" value="70" aria-label="Peso en kilos">
+      <p class="ob-bmi mono" id="obBmi"></p>
+      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+    </section>
+
+    <section class="ob-step" data-step="activity" hidden>
+      <span class="mono label-s">04 · Actividad</span>
+      <h2 class="ob-q" data-i18n="@qActivity">¿Cuánto te <em>mueves</em>?</h2>
+      <div class="ob-options list" data-group="activity">
+        <button type="button" data-value="1.2"><b>Muy sedentaria</b><span>Trabajo sentado, casi sin moverte ni hacer ejercicio</span></button>
+        <button type="button" data-value="1.375"><b>Ligera</b><span>Ejercicio suave 1–3 días por semana</span></button>
+        <button type="button" data-value="1.55"><b>Moderada</b><span>Ejercicio 3–5 días por semana</span></button>
+        <button type="button" data-value="1.725"><b>Alta</b><span>Ejercicio intenso 6–7 días por semana</span></button>
+        <button type="button" data-value="1.9"><b>Muy alta</b><span>Trabajo físico y entrenamiento diario</span></button>
+      </div>
+      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+    </section>
+
+    <section class="ob-step" data-step="goal" hidden>
+      <span class="mono label-s">05 · Objetivo</span>
+      <h2 class="ob-q" data-i18n="@qGoal">¿Qué <em>buscas</em>?</h2>
+      <div class="ob-options list" data-group="objective">
+        <button type="button" data-value="lose"><b>Perder peso</b><span>Déficit moderado de unas 500 kcal al día</span></button>
+        <button type="button" data-value="keep"><b>Mantenerme</b><span>Comer lo que gastas</span></button>
+        <button type="button" data-value="gain"><b>Ganar peso</b><span>Superávit suave de unas 300 kcal al día</span></button>
+      </div>
+      <p class="note mono" id="obGoalNote"></p>
+      <button class="btn solid-w wide" type="button" data-next>Calcular</button>
+    </section>
+
+    <section class="ob-step" data-step="result" hidden>
+      <span class="mono label-s">Tu estimación diaria</span>
+      <canvas class="ob-field" id="obField" aria-hidden="true"></canvas>
+      <p class="ob-kcal"><span id="obKcal">0</span> <span class="mono">kcal / día</span></p>
+      <ol class="ob-math mono" id="obMath"></ol>
+      <p class="note mono">Estimación orientativa con la ecuación de Mifflin-St Jeor: en una persona concreta puede desviarse un 10 % o más. Pésate durante 2–4 semanas y ajústala en Ajustes si tu peso no evoluciona como esperas. No sustituye el consejo de un profesional sanitario.</p>
+      <button class="btn solid-w wide" type="button" id="obFinish">Empezar a contar</button>
+    </section>
+  </dialog>
+
+  <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Entrada de la primera visita -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <canvas></canvas>
+    <div class="intro-text">
+      <div class="intro-word">GRANO<i class="brand-dot"></i></div>
+      <p class="intro-tag serif-it"></p>
+      <p class="intro-hello mono"></p>
+    </div>
+    <p class="intro-skip mono"></p>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

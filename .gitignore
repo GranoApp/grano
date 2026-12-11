@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.dev.vars
+*.log
+.DS_Store
+Thumbs.db
+wrangler.preview.jsonc
+# Only the app lives in this repository; promotional material, brand sources and build tools stay local.
+promo/
+brand/
+tools/
+LEAME.md

@@ -1,0 +1,6 @@
+# Copia este archivo como .dev.vars para probar en local. Nunca lo subas al repositorio.
+# La IA funciona sin claves con Cloudflare Workers AI. Todo lo de aquí es opcional.
+USDA_API_KEY=pon_aqui_tu_clave_de_usda
+# GROQ_API_KEY=
+# GEMINI_API_KEY=
+# ACCESS_CODE=elige-un-codigo
