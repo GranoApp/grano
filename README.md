@@ -114,6 +114,6 @@ The code is free software under the **GNU Affero General Public License v3.0 or 
 
 **The brand is not covered by the license.** The name "GRANO.", the logo and the grain symbol (`public/icons/`, `public/brand-dots.js` and `.github/assets/`) identify the original project. If you publish a derived version, please use a different name and logo so nobody mistakes it for the official one.
 
-Third-party data and fonts keep their own licenses: see [`CREDITOS.md`](CREDITOS.md).
+Third-party data, fonts and icons keep their own licenses: see [`CREDITOS.md`](CREDITOS.md). Icons: SunGraphica FREE pack, sungraphica.itch.io.
 
 <p align="center"><br><i>Every grain counts.</i></p>

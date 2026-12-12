@@ -12,13 +12,21 @@
 //   3. La IA elige qué candidato corresponde a cada alimento (o ninguno).
 //   4. La app multiplica kcal/100 g × gramos. Si no hay coincidencia en la base
 //      de datos, se usa una estimación de la IA marcada como "estimado".
+// Con foto (campo "image"), el paso 1 lo hace un modelo con visión a partir de la imagen
+// (y del texto, si lo hay). La foto no se guarda: solo se reenvía al proveedor de IA.
 
 const MAX_TEXT = 600;
 const MAX_ITEMS = 15;
+const MAX_UNITS = 4;
+// Foto ya reducida en el móvil (≈1024 px, JPEG): unos 100–300 KB en base64.
+const MAX_IMAGE_CHARS = 1_500_000;
+const IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
 const CANDIDATES_PER_ITEM = 6;
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 const DEFAULT_WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const DEFAULT_WORKERS_AI_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const LIMIT_MSG = "Se ha alcanzado el límite gratuito de la IA. Prueba en un rato o usa Buscar.";
 const OFF_UA = "ContadorCaloriasPWA/1.0 (uso personal)";
 
@@ -116,15 +124,25 @@ async function handleAnalyze(request, env) {
     throw new HttpError(400, "Cuerpo JSON no válido");
   }
   const text = typeof body?.text === "string" ? body.text.trim() : "";
-  if (!text) throw new HttpError(400, "Escribe qué has comido.");
+  const image = typeof body?.image === "string" && body.image ? body.image : null;
+  if (image && (image.length > MAX_IMAGE_CHARS || !IMAGE_RE.test(image))) {
+    throw new HttpError(400, "La foto no es válida o es demasiado grande.");
+  }
+  if (!text && !image) throw new HttpError(400, "Escribe qué has comido.");
   if (text.length > MAX_TEXT) throw new HttpError(400, `Máximo ${MAX_TEXT} caracteres.`);
 
-  // 1. Texto → alimentos estructurados
+  // 1. Texto (y foto) → alimentos estructurados
   const lang = langOf(body?.lang);
-  const parsed = await ai(env, parsePrompt(lang), text, PARSE_SCHEMA);
+  const userText = image
+    ? (text ? `Foto del plato. Detalles que añade el usuario: ${text}` : "Foto del plato, sin texto.")
+    : text;
+  const parsed = await ai(env, parsePrompt(lang, Boolean(image)), userText, PARSE_SCHEMA, image);
   const items = sanitizeItems(parsed?.items);
   if (items.length === 0) {
-    return json({ items: [], note: "No he reconocido ningún alimento en el texto." });
+    return json({
+      items: [],
+      note: image ? "No he reconocido ningún alimento en la foto." : "No he reconocido ningún alimento en el texto.",
+    });
   }
 
   // 2. Candidatos de USDA para cada alimento (en paralelo)
@@ -166,6 +184,9 @@ async function handleAnalyze(request, env) {
     name: it.name_es,
     grams: it.grams,
     gramsEstimated: it.grams_estimated,
+    qty: it.qty,
+    unit: it.unit, // "g" o el nombre de una de las medidas de "units"
+    units: it.units, // [{ name, grams }] gramos de UNA medida (vaso, unidad, ración…)
     aiKcalPer100g: it.kcal_per_100g_estimate,
     candidates: candidateLists[i],
     selected: choice[i], // -1 = sin coincidencia → estimación IA
@@ -173,12 +194,29 @@ async function handleAnalyze(request, env) {
   return json({ items: result });
 }
 
-const parsePrompt = (lang) => `Eres un asistente de nutrición. El usuario describe lo que ha comido (puede escribir en cualquier idioma).
+const photoRules = `
+FOTO: se adjunta una foto de la comida. Identifica cada alimento VISIBLE (no supongas ingredientes ocultos salvo
+los obvios, como el aceite de una fritura, que va incluido en el propio alimento). Estima la cantidad por su tamaño
+aparente: un plato llano mide unos 26 cm, un cuenco unos 15 cm, un vaso unos 250 ml, un tenedor unos 19 cm.
+Si el texto del usuario da cantidades o detalles, el texto manda sobre lo que ves. Todas las cantidades
+deducidas de la foto llevan grams_estimated=true. Si en la foto no hay comida ni bebida, devuelve items vacío.`;
+
+const parsePrompt = (lang, withPhoto = false) => `Eres un asistente de nutrición. El usuario describe lo que ha comido (puede escribir en cualquier idioma).
 Extrae CADA alimento por separado. Reglas:
 - name_es: nombre corto del alimento ESCRITO SIEMPRE EN ${LANGS[lang].name.toUpperCase()} (aunque el campo se llame name_es y aunque el usuario escriba en otro idioma), incluyendo la preparación si se indica.
-- grams: peso en gramos de la porción consumida. Si el usuario da gramos, úsalos tal cual y grams_estimated=false.
+- grams: peso TOTAL en gramos de lo consumido. Si el usuario da gramos, úsalos tal cual y grams_estimated=false.
   Si da unidades, cucharadas, vasos, raciones, etc., convierte a gramos con un peso típico y grams_estimated=true.
   Si no da cantidad, estima una ración típica y grams_estimated=true.
+- units: de 1 a ${MAX_UNITS} medidas caseras con las que se suele medir ESE alimento, escritas en ${LANGS[lang].name}
+  y en singular, cada una con "grams" = peso en gramos de UNA medida. Piensa en lo natural para cada alimento:
+  bebidas → vaso, taza, lata, botella; piezas → unidad (con su tamaño si ayuda: "unidad mediana"), loncha, rebanada;
+  platos y guarniciones → ración, plato, cuenco; condimentos y aceites → cucharada, cucharadita; pizza o tarta → porción.
+  Ej.: leche → vaso 250, taza 240; huevo → unidad 60; aceite de oliva → cucharada 13, cucharadita 4.5;
+  arroz cocido → ración 150, cuenco 200; pan → rebanada 30. No incluyas "g" ni "gramo" en units.
+- unit y qty: la medida en la que el usuario expresó la cantidad y cuántas (ej.: "2 huevos" → unit "unidad", qty 2;
+  "un vaso de leche" → unit "vaso", qty 1). Si dio gramos o mililitros → unit "g" y qty = gramos.
+  Si no dio cantidad, usa la medida más natural de units y qty = 1 (o lo que corresponda).
+  unit debe ser "g" o exactamente uno de los nombres de units, y qty × gramos de esa medida ≈ grams.${withPhoto ? photoRules : ""}
 - usda_query: descripción en INGLÉS al estilo de USDA FoodData Central (SR Legacy), con estado y preparación
   (raw, cooked, boiled, roasted, fried...). Ej.: "Chicken, broilers or fryers, breast, meat only, cooked, roasted".
   Si dice "a la plancha" usa "grilled" o "roasted"; si no dice nada de un alimento que normalmente se cocina, asume cocinado.
@@ -200,10 +238,21 @@ const PARSE_SCHEMA = {
           name_es: { type: "string" },
           grams: { type: "number" },
           grams_estimated: { type: "boolean" },
+          qty: { type: "number" },
+          unit: { type: "string" },
+          units: {
+            type: "array",
+            maxItems: MAX_UNITS,
+            items: {
+              type: "object",
+              properties: { name: { type: "string" }, grams: { type: "number" } },
+              required: ["name", "grams"],
+            },
+          },
           usda_query: { type: "string" },
           kcal_per_100g_estimate: { type: "number" },
         },
-        required: ["name_es", "grams", "grams_estimated", "usda_query", "kcal_per_100g_estimate"],
+        required: ["name_es", "grams", "grams_estimated", "qty", "unit", "units", "usda_query", "kcal_per_100g_estimate"],
       },
     },
   },
@@ -249,14 +298,51 @@ function sanitizeItems(raw) {
       usda_query: query,
       grams: Math.round(grams),
       grams_estimated: Boolean(it?.grams_estimated),
+      ...sanitizeUnits(it, Math.round(grams)),
       kcal_per_100g_estimate: est >= 0 && est <= 950 ? Math.round(est) : null,
     });
   }
   return out;
 }
 
+const isGramUnit = (u) => /^(g|gr|gramos?|grams?|grammes?|gramas?|gramm|ml|mililitros?|millilit(er|re)s?)$/i.test(u);
+
+/**
+ * Medidas caseras de un alimento. Los gramos totales mandan: si la medida elegida
+ * no cuadra con ellos (qty × gramos de la medida), se ajusta el peso de la medida.
+ */
+function sanitizeUnits(it, grams) {
+  const units = [];
+  for (const u of Array.isArray(it?.units) ? it.units : []) {
+    const name = String(u?.name ?? "").trim().toLowerCase().slice(0, 24);
+    const g = Number(u?.grams);
+    if (!name || isGramUnit(name) || !(g >= 0.5 && g <= 2000)) continue;
+    if (units.some((x) => x.name === name)) continue;
+    units.push({ name, grams: Math.round(g * 10) / 10 });
+    if (units.length >= MAX_UNITS) break;
+  }
+  let unit = String(it?.unit ?? "").trim().toLowerCase().slice(0, 24);
+  let qty = Number(it?.qty);
+  if (!unit || isGramUnit(unit) || !(qty > 0) || qty > 100) return { qty: grams, unit: "g", units };
+  let chosen = units.find((x) => x.name === unit);
+  if (!chosen) {
+    if (units.length >= MAX_UNITS) units.pop();
+    chosen = { name: unit, grams: 0 };
+    units.unshift(chosen);
+  }
+  const perUnit = grams / qty;
+  if (perUnit >= 0.5 && perUnit <= 2000) chosen.grams = Math.round(perUnit * 10) / 10;
+  else return { qty: grams, unit: "g", units: units.filter((x) => x.grams > 0) };
+  return { qty: Math.round(qty * 100) / 100, unit, units };
+}
+
 // ---------- Proveedores de IA ----------
-// Todos reciben (env, instrucciones, texto, esquema JSON) y devuelven el objeto ya parseado.
+// Todos reciben (env, instrucciones, texto, esquema JSON, foto opcional como data URL)
+// y devuelven el objeto ya parseado. Con foto se usa el modelo con visión de cada proveedor.
+
+/** Mensaje de usuario al estilo OpenAI: texto solo, o texto + imagen. */
+const openAiUserContent = (userText, image) =>
+  image ? [{ type: "text", text: userText }, { type: "image_url", image_url: { url: image } }] : userText;
 
 function pickProvider(env) {
   if (env.GEMINI_API_KEY) return gemini;
@@ -275,8 +361,10 @@ function parseJsonText(text) {
 
 // Nota: el modo JSON nativo (response_format) de Workers AI devolvía listas vacías con este
 // esquema en las pruebas; por eso el esquema va en las instrucciones y se limpia la respuesta.
-async function workersAi(env, systemPrompt, userText, schema) {
-  const model = env.WORKERS_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
+async function workersAi(env, systemPrompt, userText, schema, image = null) {
+  const model = image
+    ? env.WORKERS_AI_VISION_MODEL || DEFAULT_WORKERS_AI_VISION_MODEL
+    : env.WORKERS_AI_MODEL || DEFAULT_WORKERS_AI_MODEL;
   let out;
   try {
     out = await env.AI.run(model, {
@@ -285,7 +373,7 @@ async function workersAi(env, systemPrompt, userText, schema) {
           role: "system",
           content: `${systemPrompt}\nResponde SOLO con un objeto JSON que cumpla este JSON Schema:\n${JSON.stringify(schema)}`,
         },
-        { role: "user", content: userText },
+        { role: "user", content: openAiUserContent(userText, image) },
       ],
       max_tokens: 2048,
       temperature: 0.1,
@@ -301,8 +389,10 @@ async function workersAi(env, systemPrompt, userText, schema) {
   return parseJsonText(r ?? "");
 }
 
-async function groq(env, systemPrompt, userText, schema) {
-  const model = env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
+async function groq(env, systemPrompt, userText, schema, image = null) {
+  const model = image
+    ? env.GROQ_VISION_MODEL || DEFAULT_GROQ_VISION_MODEL
+    : env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
   // Modo JSON básico (lo admiten todos los modelos de Groq); el esquema va en las instrucciones.
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
@@ -316,7 +406,7 @@ async function groq(env, systemPrompt, userText, schema) {
           role: "system",
           content: `${systemPrompt}\nResponde SOLO con un objeto JSON que cumpla este JSON Schema:\n${JSON.stringify(schema)}`,
         },
-        { role: "user", content: userText },
+        { role: "user", content: openAiUserContent(userText, image) },
       ],
     }),
   });
@@ -329,8 +419,14 @@ async function groq(env, systemPrompt, userText, schema) {
   return parseJsonText(data?.choices?.[0]?.message?.content ?? "");
 }
 
-async function gemini(env, systemPrompt, userText, schema) {
+async function gemini(env, systemPrompt, userText, schema, image = null) {
+  // Los modelos Flash de Gemini ya admiten imágenes: el mismo modelo sirve para las fotos.
   const model = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+  const parts = [{ text: userText }];
+  if (image) {
+    const [, mimeType, data] = image.match(/^data:(image\/[a-z]+);base64,(.+)$/);
+    parts.push({ inlineData: { mimeType, data } });
+  }
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -338,7 +434,7 @@ async function gemini(env, systemPrompt, userText, schema) {
       headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userText }] }],
+        contents: [{ role: "user", parts }],
         generationConfig: {
           responseMimeType: "application/json",
           responseJsonSchema: schema,
@@ -411,7 +507,7 @@ async function handleOffSearch(url, env, lang) {
       q: clean,
       langs: lang,
       page_size: "25",
-      fields: `code,product_name,product_name_es,product_name_${lang},brands,quantity,nutriments`,
+      fields: `code,product_name,product_name_es,product_name_${lang},brands,quantity,product_quantity,product_quantity_unit,serving_quantity,serving_quantity_unit,nutriments`,
     });
     const res = await fetch(`https://search.openfoodfacts.org/search?${params}`, {
       headers: { "user-agent": OFF_UA },
@@ -457,6 +553,7 @@ async function usdaBranded(env, { query, gtin, pageSize = 10 }) {
       brand: titleCase(String(f.brandName || f.brandOwner || "")).slice(0, 60),
       quantity: f.packageWeight ? String(f.packageWeight).slice(0, 30) : "",
       kcalPer100g: kcal,
+      servingG: gramsOf(f.servingSize, f.servingSizeUnit),
       source: "USDA",
     });
   }
@@ -490,7 +587,7 @@ async function handleOffProduct(code, env, lang) {
 
 async function offProductLookup(code, lang = "es") {
   const res = await fetch(
-    `https://world.openfoodfacts.org/api/v2/product/${code}?fields=code,product_name,product_name_es,product_name_${lang},brands,quantity,nutriments`,
+    `https://world.openfoodfacts.org/api/v2/product/${code}?fields=code,product_name,product_name_es,product_name_${lang},brands,quantity,product_quantity,product_quantity_unit,serving_quantity,serving_quantity_unit,nutriments`,
     { headers: { "user-agent": OFF_UA }, cf: { cacheTtl: 86400, cacheEverything: true } }
   );
   if (res.status === 404) return { product: null };
@@ -515,7 +612,18 @@ function offProduct(p, lang = "es") {
     brand: firstBrand(p.brands),
     quantity: String(p.quantity ?? "").slice(0, 30),
     kcalPer100g: round1(kcal),
+    servingG: gramsOf(p.serving_quantity, p.serving_quantity_unit),
+    packageG: gramsOf(p.product_quantity, p.product_quantity_unit),
   };
+}
+
+/** Peso de una ración o envase en g (o ml, que se toman como g). null si no es fiable. */
+function gramsOf(value, unit) {
+  const v = num(value);
+  if (v == null || v < 1 || v > 3000) return null;
+  const u = String(unit ?? "g").trim().toLowerCase();
+  if (!/^(g|gr|grm|ml|mlt)?$/.test(u)) return null;
+  return round1(v);
 }
 
 // "brands" llega como texto ("A, B") o como lista (["xx:A"]).

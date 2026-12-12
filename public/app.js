@@ -44,6 +44,21 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 
+/** Icono del sprite (icons/ui.svg). */
+const SVG_NS = "http://www.w3.org/2000/svg";
+function icon(id, cls = "") {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", cls ? `ic ${cls}` : "ic");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", `icons/ui.svg#${id}`);
+  svg.append(use);
+  return svg;
+}
+/** Cambia el icono de un botón que ya tiene uno. */
+function setIcon(el, id) { el.querySelector(".ic use")?.setAttribute("href", `icons/ui.svg#${id}`); }
+const MEAL_ICON = { Desayuno: "sparkle", Comida: "food", Merienda: "apple", Cena: "moon", Otros: "list" };
+
 const kcalOf = (grams, kcal100) => Math.round((Number(grams) * Number(kcal100)) / 100);
 const fmt = (n) => Math.round(n).toLocaleString(locale);
 const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString(locale);
@@ -149,7 +164,7 @@ function toast(msg) {
   if (!t.firstElementChild) t.replaceChildren(h("i", { class: "toast-dot", "aria-hidden": "true" }), h("span"));
   t.classList.remove("show"); void t.offsetWidth;
   t.classList.add("show");
-  scrambleTo(t.lastElementChild, msg.toUpperCase(), 450);
+  scrambleTo(t.lastElementChild, String(msg), 450);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show"), 3400);
 }
@@ -158,17 +173,19 @@ function toast(msg) {
 
 const FAST_DEFAULT = { protocol: "16:8", customH: 16, windowStart: "12:00", current: null, history: [] };
 
+const objOr = (v, d) => (v && typeof v === "object" && !Array.isArray(v) ? v : d);
+
 function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
     if (s && typeof s === "object" && s.days) {
-      const st = { settings: { goal: 2000, accessCode: "", mode: "cifra", ...s.settings }, days: s.days, profile: s.profile ?? null, fasting: { ...FAST_DEFAULT, ...s.fasting } };
+      const st = { settings: { goal: 2000, accessCode: "", mode: "cifra", ...s.settings }, days: s.days, profile: s.profile ?? null, fasting: { ...FAST_DEFAULT, ...s.fasting }, unitPrefs: objOr(s.unitPrefs, {}) };
       // Las vistas Esfera y Galaxia se sustituyeron por Reloj y Balance.
       if (!MODES.some((m) => m.id === st.settings.mode)) st.settings.mode = "cifra";
       return st;
     }
   } catch { /* datos corruptos: se empieza de cero */ }
-  return { settings: { goal: 2000, accessCode: "", mode: "cifra" }, days: {}, profile: null, fasting: { ...FAST_DEFAULT } };
+  return { settings: { goal: 2000, accessCode: "", mode: "cifra" }, days: {}, profile: null, fasting: { ...FAST_DEFAULT }, unitPrefs: {} };
 }
 let store = loadStore();
 function save() {
@@ -191,6 +208,108 @@ function addEntries(list) {
   save();
   render();
   sound.play("add");
+}
+
+// ---------- Medidas caseras (vaso, unidad, ración…) ----------
+// Una cantidad es { qty, unit, units, grams }: unit es "g" o el nombre de una medida de
+// units ([{ name, grams }], gramos de UNA medida). Las kcal se calculan siempre con grams.
+// Si la persona corrige el peso de una medida («mi vaso es de 200 g»), se recuerda
+// para ese alimento en store.unitPrefs y se aplica la próxima vez.
+
+const foodKey = (name) => String(name ?? "").trim().toLowerCase();
+const GRAM_UNIT = /^(g|gr|gramos?|grams?|grammes?|gramas?|gramm|ml)$/i;
+const unitG = (q) => (q.unit === "g" ? 1 : q.units.find((u) => u.name === q.unit)?.grams ?? 1);
+const gramsOfQty = (q) => Math.round(q.qty * unitG(q) * 10) / 10;
+// «vaso ×2»: neutro en todos los idiomas (los nombres de medida llegan en singular).
+const fmtQty = (q) => (q.unit && q.unit !== "g" ? `${q.unit} ×${fmt1(q.qty)}` : `${fmt1(q.grams ?? q.qty)} g`);
+/** Campos que se guardan en la entrada del diario (nada si se midió en gramos). */
+const qtyFields = (q) => (q.unit !== "g" ? { qty: q.qty, unit: q.unit, units: q.units.map((u) => ({ name: u.name, grams: u.grams })) } : {});
+
+/** Medidas de un alimento con las correcciones guardadas por la persona. */
+function applyUnitPrefs(name, units = []) {
+  const prefs = store.unitPrefs?.[foodKey(name)] ?? {};
+  const out = units.filter((u) => u?.name && u.grams > 0).map((u) => ({ name: u.name, grams: prefs[u.name] ?? u.grams }));
+  for (const [n, g] of Object.entries(prefs)) if (!out.some((u) => u.name === n) && g > 0) out.push({ name: n, grams: g });
+  return out;
+}
+
+function saveUnitPref(name, unit, grams) {
+  const key = foodKey(name);
+  if (!key || !unit || unit === "g") return;
+  const prefs = (store.unitPrefs ??= {});
+  const mine = { ...(prefs[key] ?? {}), [unit]: grams };
+  delete prefs[key]; // reinsertar: los más recientes quedan al final
+  prefs[key] = mine;
+  const keys = Object.keys(prefs);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete prefs[k];
+  save();
+}
+
+/** Cantidad inicial a partir de lo que llega (IA, producto, reciente o entrada). */
+function makeQty(name, { qty, unit, units, grams }) {
+  const list = applyUnitPrefs(name, units);
+  const q = { qty: Number(qty) || 0, unit: unit && unit !== "g" && list.some((u) => u.name === unit) ? unit : "g", units: list };
+  if (q.unit === "g") q.qty = Number(grams ?? qty) || 100;
+  q.grams = gramsOfQty(q);
+  return q;
+}
+
+/** Cantidad + medida + peso de la medida (editable). Llama a onChange al cambiar. */
+function qtyEditor(q, name, onChange, { estimated = false } = {}) {
+  const qtyIn = h("input", { type: "number", inputMode: "decimal", min: "0", max: "5000", step: "any", value: String(q.qty) });
+  const sel = h("select");
+  const perIn = h("input", { type: "number", inputMode: "decimal", min: "0.5", max: "2000", step: "any" });
+  const perLbl = h("span");
+  const per = h("label", { class: "field" }, perLbl, perIn);
+  const total = h("span", { class: "qty-total" });
+  const optText = (u) => u.name; // el peso de la medida se ve (y se cambia) justo debajo
+  const fill = () => {
+    sel.replaceChildren(
+      ...q.units.map((u) => h("option", { value: u.name }, optText(u))),
+      h("option", { value: "g" }, t("gramos")),
+      h("option", { value: "+" }, t("+ otra medida…")));
+    sel.value = q.unit;
+    per.hidden = q.unit === "g";
+    if (q.unit !== "g") { perLbl.textContent = t("1 {u} son (g)", { u: q.unit }); perIn.value = String(unitG(q)); }
+  };
+  const changed = () => {
+    q.grams = gramsOfQty(q);
+    total.textContent = q.unit === "g" ? "" : `= ${fmt1(q.grams)} g`;
+    onChange();
+  };
+  qtyIn.oninput = () => { q.qty = validNum(qtyIn.value, 0, 5000) ?? 0; changed(); };
+  sel.onchange = () => {
+    const prevG = gramsOfQty(q);
+    let created = null;
+    if (sel.value === "+") {
+      const n = (prompt(t("Nombre de la medida (p. ej. cuenco, puñado, loncha):")) ?? "").trim().toLowerCase().slice(0, 24);
+      if (!n || GRAM_UNIT.test(n)) { sel.value = q.unit; return; }
+      if (!q.units.some((u) => u.name === n)) { created = { name: n, grams: prevG >= 0.5 ? Math.round(prevG * 10) / 10 : 100 }; q.units.push(created); }
+      q.unit = n;
+    } else q.unit = sel.value;
+    q.qty = q.unit === "g" ? Math.round(prevG * 10) / 10 : Math.round((prevG / unitG(q)) * 100) / 100 || 1;
+    qtyIn.value = String(q.qty);
+    fill();
+    changed();
+    if (created) saveUnitPref(name, created.name, created.grams);
+  };
+  perIn.oninput = () => {
+    const v = validNum(perIn.value, 0.5, 2000);
+    const u = q.units.find((x) => x.name === q.unit);
+    if (v == null || !u) return;
+    u.grams = v;
+    if (sel.selectedOptions[0]) sel.selectedOptions[0].textContent = optText(u);
+    changed();
+  };
+  // Al terminar de escribir, la corrección se recuerda para este alimento.
+  perIn.onchange = () => { const v = validNum(perIn.value, 0.5, 2000); if (v != null) saveUnitPref(name, q.unit, v); };
+  fill();
+  queueMicrotask(changed);
+  return h("div", { class: "qty-editor" },
+    h("div", { class: "row" },
+      h("label", { class: "field" }, h("span", {}, t(estimated ? "Cantidad (estimada)" : "Cantidad")), qtyIn),
+      h("label", { class: "field" }, h("span", {}, t("Medida")), sel)),
+    h("div", { class: "row qty-per" }, per, total));
 }
 
 // ---------- API ----------
@@ -221,7 +340,7 @@ let pendingBurst = null;
 const modesNav = $("#modes");
 modesNav.replaceChildren(...MODES.map((m, i) =>
   h("button", { "aria-pressed": String(m.id === store.settings.mode), onclick: () => setMode(m.id) },
-    h("b", {}, t(m.name)), `0${i + 1}`)));
+    h("b", {}, t(m.name)))));
 
 function setMode(id) {
   if (id !== store.settings.mode) sound.play("select", MODES.findIndex((m) => m.id === id));
@@ -308,7 +427,7 @@ function render() {
     dm.textContent = main;
     dm.classList.remove("swap"); void dm.offsetWidth; dm.classList.add("swap");
   }
-  scrambleTo($("#daySub"), d.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" }).replace(/\./g, "").toUpperCase(), 500);
+  scrambleTo($("#daySub"), d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, ""), 500);
   $("#nextDay").disabled = currentDay >= today;
 
   const entries = entriesOf(currentDay);
@@ -318,24 +437,31 @@ function render() {
   countTo($("#goalValue"), goal);
 
   $("#meals").replaceChildren(
-    ...MEALS.map((meal, mi) => {
+    h("div", { class: "sec-h" }, icon("food"), h("h2", {}, t("Comidas del día")),
+      h("span", { class: "aside" }, t("{n} alimentos", { n: entries.length }))),
+    h("p", { class: "hint" }, entries.length
+      ? t("Toca un alimento para cambiar la cantidad o borrarlo.")
+      : t("Aún no has apuntado nada. Pulsa «Añadir» para registrar lo que comes.")),
+    ...MEALS.map((meal) => {
       const list = entries.filter((e) => e.meal === meal);
       const total = list.reduce((s, e) => s + kcalOf(e.grams, e.kcal100), 0);
       return h("section", { class: "meal" },
-        h("div", { class: "meal-head" },
-          h("span", { class: "idx mono" }, `0${mi + 1}`),
+        h("div", { class: "sec-h" }, icon(MEAL_ICON[meal]),
           h("h3", {}, t(meal)),
-          h("span", { class: "kcal" }, fmt(total), h("small", {}, "KCAL"))),
+          h("span", { class: "meal-kcal" }, h("b", {}, fmt(total)), h("small", {}, "kcal"))),
         h("div", { class: "meal-bar" }, h("i", { style: `--p:${Math.min(100, (total / goal) * 100)}%` })),
         list.length === 0
-          ? h("div", { class: "meal-empty" }, t("— nada todavía"))
+          ? h("div", { class: "meal-empty" }, h("span", {}, t("Nada todavía")),
+              h("button", { class: "btn", type: "button", "aria-label": t("Añadir a {meal}", { meal: t(meal) }), onclick: (ev) => openAdd(ev.currentTarget, meal) },
+                icon("plus"), t("Añadir")))
           : list.map((e, i) =>
-              h("button", { class: "entry", style: `--i:${i}`, onclick: (ev) => openEdit(e, ev.currentTarget) },
+              h("button", { class: "entry", style: `--i:${i}`, "aria-label": t("Editar {name}", { name: e.name }), onclick: (ev) => openEdit(e, ev.currentTarget) },
                 h("span", { class: "entry-name" }, e.name),
                 h("span", { class: "entry-sub" },
-                  `${fmt1(e.grams)} g × ${fmt1(e.kcal100)}/100`,
+                  `${e.unit ? `${fmtQty(e)} · ` : ""}${fmt1(e.grams)} g × ${fmt1(e.kcal100)}/100`,
                   h("span", { class: e.estimated ? "tag est" : "tag" }, e.estimated ? t("estimado") : t(e.source))),
-                h("span", { class: "entry-kcal" }, fmt(kcalOf(e.grams, e.kcal100))))));
+                h("span", { class: "entry-kcal" }, fmt(kcalOf(e.grams, e.kcal100))),
+                icon("chevron-right"))));
     })
   );
 
@@ -537,7 +663,7 @@ function endFast() {
 
 function renderFast(bump = false) {
   const c = F().current;
-  $("#fastProto").textContent = `${F().protocol === "custom" ? `${F().customH}:${Math.max(0, 24 - F().customH)}` : F().protocol} ▾`;
+  $("#fastProtoTxt").textContent = F().protocol === "custom" ? `${F().customH}:${Math.max(0, 24 - F().customH)}` : F().protocol;
   const now = Date.now();
   const time = $("#fastTime");
   if (c) {
@@ -552,7 +678,8 @@ function renderFast(bump = false) {
       ? t(sameDay ? "Faltan {left} · termina a las {time}" : "Faltan {left} · termina mañana a las {time}", { left: fmtDuration(left, false), time: hhmm(end) })
       : t("Meta de {h} h cumplida hace {d}", { h: c.targetH, d: fmtDuration(-left, false) });
     $("#fastStage").textContent = ""; // la fase se explica debajo, en su tarjeta
-    $("#fastToggle").textContent = t("Terminar ayuno");
+    $("#fastToggle .lbl").textContent = t("Terminar ayuno");
+    setIcon($("#fastToggle"), "check");
     fastRing.set({ active: true, elapsedH: hrs, targetH: c.targetH });
     renderPhases(hrs, true, c.targetH);
     if (hrs >= c.targetH && !c.notified) {
@@ -569,7 +696,8 @@ function renderFast(bump = false) {
       ? (n >= w.open && n < w.close ? t("Ventana para comer abierta hasta las {time}", { time: hhmm(w.close) }) : t("Ventana para comer: {a}–{b}", { a: hhmm(w.open), b: hhmm(w.close) }))
       : t("Ayuno de 24 h o más");
     $("#fastStage").textContent = t(fastBlocked() ? "No disponible para menores de 18 años." : "Pulsa empezar cuando termines tu última comida.");
-    $("#fastToggle").textContent = t("Empezar ayuno");
+    $("#fastToggle .lbl").textContent = t("Empezar ayuno");
+    setIcon($("#fastToggle"), "play");
     fastRing.set({ active: false, elapsedH: 0, targetH: targetH() });
     renderPhases(0, false, targetH());
   }
@@ -595,39 +723,40 @@ function renderPhases(hrs, active, target) {
     // Tarjeta de la fase actual (o un resumen antes de empezar)
     const st = STAGES[Math.max(0, cur)];
     $("#fpNow").replaceChildren(...(active
-      ? [h("span", { class: "mono label-s" }, `${t("Fase {i} de {n}", { i: cur + 1, n: STAGES.length })} · ${rangeOf(st)}`),
+      ? [h("span", { class: "label-s" }, `${t("Fase {i} de {n}", { i: cur + 1, n: STAGES.length })} · ${rangeOf(st)}`),
          h("strong", { class: "fp-name" }, t(st.name)),
          h("div", { class: "fp-bar" }, h("i", { id: "fpFill" })),
-         h("p", { class: "mono note", id: "fpWhen" })]
-      : [h("span", { class: "mono label-s" }, t("Tu ayuno de {h} h", { h: target })),
+         h("p", { class: "note", id: "fpWhen" })]
+      : [h("span", { class: "label-s" }, t("Tu ayuno de {h} h", { h: target })),
          h("strong", { class: "fp-name" }, t("{n} fases", { n: STAGES.filter((s) => s.from < target).length })),
-         h("p", { class: "mono note" }, t("Toca una fase para ver qué ocurre en tu cuerpo."))]));
+         h("p", { class: "note" }, t("Toca una fase para ver qué ocurre en tu cuerpo."))]));
     // Línea de tiempo
     const segs = STAGES.map((s, i) => {
       const a = fpPos(s.from), b = fpPos(s.to ?? 48);
       return h("button", {
         type: "button", class: "fp-seg" + (active && i < cur ? " done" : ""),
         style: `left:${a}%;width:${b - a}%`, "aria-pressed": String(i === sel),
+        "aria-label": `${t("Fase {i} de {n}", { i: i + 1, n: STAGES.length })}: ${t(s.name)} (${rangeOf(s)})`,
         onclick: () => { fpSel = i === fpSel ? null : i; renderFast(); },
-      }, h("b", {}, rangeOf(s)), t(s.name));
+      }, h("b", {}, String(i + 1)), h("span", { class: "rg" }, rangeOf(s)));
     });
-    const goal = h("b", { class: "fp-goal", style: `left:${fpPos(target)}%`, "data-label": t("META {h} H", { h: target }) });
-    const mark = h("i", { class: "fp-mark", id: "fpMark", "data-label": t("AHORA"), hidden: !active });
+    const goal = h("b", { class: fpPos(target) > 70 ? "fp-goal flip" : "fp-goal", style: `left:${fpPos(target)}%`, "data-label": t("Meta {h} h", { h: target }) });
+    const mark = h("i", { class: "fp-mark", id: "fpMark", "data-label": t("Ahora"), hidden: !active });
     $("#fpLine").replaceChildren(...segs, goal, mark);
     // Detalle de la fase elegida
     const d = STAGES[sel];
     const box = $("#fpDetail");
     box.replaceChildren(
-      h("span", { class: "mono label-s" }, `${t("Fase {i} de {n}", { i: sel + 1, n: STAGES.length })} · ${rangeOf(d)}${sel === cur ? " · " + t("AHORA") : ""}`),
+      h("span", { class: "label-s" }, `${t("Fase {i} de {n}", { i: sel + 1, n: STAGES.length })} · ${rangeOf(d)}${sel === cur ? " · " + t("Ahora") : ""}`),
       h("h3", { class: "fp-dname" }, t(d.name)),
       h("p", { class: "fp-lead serif-it" }, t(d.text)),
-      h("span", { class: "mono label-s" }, t("Qué ocurre")),
+      h("span", { class: "label-s" }, t("Qué ocurre")),
       h("ul", {}, d.what.map((x) => h("li", {}, t(x)))),
-      h("span", { class: "mono label-s" }, t("Qué puedes notar")),
+      h("span", { class: "label-s" }, t("Qué puedes notar")),
       h("p", {}, t(d.feel)),
-      h("span", { class: "mono label-s" }, t("Consejo")),
+      h("span", { class: "label-s" }, t("Consejo")),
       h("p", {}, t(d.tip)),
-      h("p", { class: "note mono" }, t("¿Y la autofagia? En personas aún no se sabe a qué hora del ayuno empieza: casi todos los datos vienen de animales."), " ",
+      h("p", { class: "note" }, t("¿Y la autofagia? En personas aún no se sabe a qué hora del ayuno empieza: casi todos los datos vienen de animales."), " ",
         h("a", { href: legalHref("ciencia.html") }, t("Fuentes"))),
     );
     if (changedSel && !reducedMotion.matches) { box.classList.remove("swap"); void box.offsetWidth; box.classList.add("swap"); }
@@ -678,7 +807,7 @@ function renderFastSheet() {
   if (F().current) $("#fastStart").value = toLocalInput(F().current.start);
   const w = eatingWindow();
   $("#fastWindowNote").textContent = w.len > 0 ? t("Ventana para comer: {a}–{b} ({n} h)", { a: hhmm(w.open), b: hhmm(w.close), n: w.len }) : t("Sin ventana diaria: ayuno de 24 h o más.");
-  $("#fastWarn").classList.toggle("strong", fastBlocked());
+  $("#fastWarn").closest(".warn").classList.toggle("strong", fastBlocked());
 
   const hist = F().history;
   const done = hist.filter((f) => f.end - f.start >= f.targetH * 3600e3);
@@ -708,7 +837,7 @@ function renderFastSheet() {
         h("i", { class: hrs >= f.targetH ? "fill ok" : "fill", style: `width:${(hrs / maxH) * 100}%` }),
         h("b", { class: "goal", style: `left:${(f.targetH / maxH) * 100}%` })),
       h("span", { class: "mono" }, `${fmt1(hrs)} h`));
-  }) : [h("p", { class: "note mono" }, t("Aún no hay ayunos terminados."))]));
+  }) : [h("p", { class: "empty" }, icon("chart"), t("Aún no hay ayunos terminados."))]));
 
   $("#fastStages").replaceChildren(...STAGES.map((st) => h("li", {}, h("b", {}, `${st.from === 12 ? "~12" : st.from} h`), h("span", {}, h("strong", {}, t(st.name)), " · ", t(st.text)))));
 
@@ -717,12 +846,12 @@ function renderFastSheet() {
     return h("li", { style: `--i:${i}` },
       h("span", {}, `${new Date(f.start).toLocaleString(locale, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).replace(/\./g, "")} → ${hhmm(new Date(f.end))}`),
       h("span", { class: "mono" }, `${fmtDuration(f.end - f.start, false)} / ${f.targetH} h ${ok ? "✓" : ""}`),
-      h("button", { type: "button", class: "del mono", "aria-label": t("Borrar ayuno"), onclick: () => {
+      h("button", { type: "button", class: "del icon-btn", "aria-label": t("Borrar ayuno"), onclick: () => {
         if (!confirm(t("¿Borrar este ayuno del historial?"))) return;
         F().history.splice(F().history.indexOf(f), 1);
         save(); renderFastSheet();
-      } }, "✕"));
-  }) : [h("li", { class: "note mono" }, t("Vacío."))]));
+      } }, icon("delete")));
+  }) : [h("li", { class: "empty" }, icon("clock"), t("Aquí aparecerán tus ayunos cuando termines el primero."))]));
 }
 
 function openFastSheet(origin) { renderFastSheet(); openSheet(fastSheet, origin); }
@@ -804,11 +933,42 @@ const addSheet = $("#addSheet");
 const mealSelect = $("#mealSelect");
 mealSelect.replaceChildren(...MEALS.map((m) => h("option", { value: m }, t(m))));
 
-$("#openAdd").onclick = (ev) => {
-  mealSelect.value = defaultMeal();
+function openAdd(origin, meal) {
+  mealSelect.value = meal && MEALS.includes(meal) ? meal : defaultMeal();
   hideConfirm();
-  openSheet(addSheet, ev.currentTarget);
-};
+  renderRecents();
+  openSheet(addSheet, origin);
+}
+$("#openAdd").onclick = (ev) => openAdd(ev.currentTarget);
+
+// ----- Recientes: lo último que has comido, a un toque -----
+
+function recentFoods(limit = 12) {
+  const seen = new Map();
+  for (const day of Object.keys(store.days).sort().reverse().slice(0, 60)) {
+    for (const e of [...store.days[day]].reverse()) {
+      const key = foodKey(e.name);
+      if (!seen.has(key)) seen.set(key, e);
+      if (seen.size >= limit) return [...seen.values()];
+    }
+  }
+  return [...seen.values()];
+}
+
+function renderRecents() {
+  const list = recentFoods();
+  $("#recentsBox").hidden = list.length === 0;
+  $("#recents").replaceChildren(...list.map((e) =>
+    h("button", {
+      type: "button", class: "recent",
+      onclick: () => showConfirm({
+        name: e.name, meta: t("Reciente"), kcal100: e.kcal100, source: e.source, estimated: e.estimated,
+        qty: e.unit ? e.qty : e.grams, unit: e.unit || "g", units: e.units, grams: e.grams,
+      }),
+    },
+    h("span", { class: "recent-name" }, e.name),
+    h("span", { class: "mono" }, `${fmtQty(e)} · ${fmt(kcalOf(e.grams, e.kcal100))} kcal`))));
+}
 addSheet.addEventListener("close", stopScan);
 
 const TABS = ["ai", "search", "barcode", "manual"];
@@ -831,29 +991,38 @@ for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => sel
 // ----- Confirmar un producto (Buscar / Código) -----
 
 let pending = null;
+let pendingQ = null;
 function showConfirm(item) {
   pending = item;
   $("#confirmName").textContent = item.name;
   $("#confirmMeta").textContent = `${item.meta ? item.meta + " · " : ""}${fmt1(item.kcal100)} kcal/100 g · ${t(item.source)}`;
-  $("#confirmGrams").value = item.grams ?? 100;
+  // Productos: ración y envase (si Open Food Facts o USDA los traen). Recientes: su propia medida.
+  const units = item.units ?? [
+    item.servingG && { name: t("ración"), grams: item.servingG },
+    item.packageG && item.packageG !== item.servingG && { name: t("envase"), grams: item.packageG },
+  ].filter(Boolean);
+  const start = item.unit ? item : units.length && item.servingG ? { qty: 1, unit: units[0].name } : { qty: 100, unit: "g" };
+  pendingQ = makeQty(item.name, { ...start, units, grams: item.grams });
+  $("#confirmQty").replaceChildren(qtyEditor(pendingQ, item.name, updateConfirm));
   updateConfirm();
   const box = $("#confirmBox");
   box.hidden = false;
   box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
   box.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "center" });
 }
-function hideConfirm() { pending = null; $("#confirmBox").hidden = true; }
+function hideConfirm() { pending = null; pendingQ = null; $("#confirmBox").hidden = true; }
 function updateConfirm() {
-  if (!pending) return;
-  const g = validNum($("#confirmGrams").value, 0, 5000) ?? 0;
-  $("#confirmKcal").textContent = fmt(kcalOf(g, pending.kcal100));
+  if (!pending || !pendingQ) return;
+  $("#confirmKcal").textContent = fmt(kcalOf(pendingQ.grams, pending.kcal100));
 }
-$("#confirmGrams").oninput = updateConfirm;
 $("#confirmCancel").onclick = hideConfirm;
 $("#confirmAdd").onclick = () => {
-  const g = validNum($("#confirmGrams").value, 1, 5000);
-  if (!pending || g == null) return toast(t("Indica los gramos (1–5000)."));
-  addEntries([{ meal: mealSelect.value, name: pending.name, grams: g, kcal100: pending.kcal100, source: pending.source }]);
+  const g = pendingQ && validNum(pendingQ.grams, 1, 5000);
+  if (!pending || g == null) return toast(t("Indica la cantidad (1–5000 g en total)."));
+  addEntries([{
+    meal: mealSelect.value, name: pending.name, grams: g, kcal100: pending.kcal100, source: pending.source,
+    ...(pending.estimated ? { estimated: true } : {}), ...qtyFields(pendingQ),
+  }]);
   toast(t("Añadido: {name}", { name: pending.name }));
   hideConfirm();
 };
@@ -862,21 +1031,64 @@ $("#confirmAdd").onclick = () => {
 
 let aiItems = [];
 
+// ----- Foto del plato -----
+// Se reduce en el móvil (máx. 1024 px, JPEG) antes de enviarla y no se guarda en ningún sitio.
+
+let photoData = null;
+const AI_PLACEHOLDER = $("#aiText").placeholder;
+
+async function shrinkPhoto(file, max = 1024) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode(); // los navegadores actuales ya aplican la orientación EXIF
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = h("canvas", { width: Math.max(1, Math.round(img.naturalWidth * s)), height: Math.max(1, Math.round(img.naturalHeight * s)) });
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.8);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function setPhoto(data) {
+  photoData = data;
+  $("#photoPrev").hidden = !data;
+  $("#photoImg").src = data || "";
+  $("#photoPick span").textContent = t(data ? "Cambiar foto" : "Foto del plato");
+  $("#aiText").placeholder = data ? t("Opcional: añade detalles (p. ej. «el arroz era integral», «solo me comí la mitad»)") : AI_PLACEHOLDER;
+}
+
+$("#photoInput").onchange = async (ev) => {
+  const file = ev.target.files?.[0];
+  ev.target.value = "";
+  if (!file) return;
+  try {
+    setPhoto(await shrinkPhoto(file));
+    sound.play("add");
+  } catch {
+    setPhoto(null);
+    toast(t("No se ha podido leer la foto. Prueba con otra."));
+  }
+};
+$("#photoClear").onclick = () => setPhoto(null);
+
 $("#aiRun").onclick = async () => {
   const text = $("#aiText").value.trim();
-  if (!text) return toast(t("Escribe qué has comido."));
+  if (!text && !photoData) return toast(t("Escribe qué has comido o haz una foto."));
   const btn = $("#aiRun");
   const label = btn.querySelector(".btn-text");
   btn.disabled = true;
   btn.classList.add("busy");
-  const stop = scrambleLoop(label, t("Analizando"));
+  const stop = scrambleLoop(label, t(photoData ? "Mirando la foto" : "Analizando"));
   try {
-    const data = await api("/api/analyze", { method: "POST", body: JSON.stringify({ text, lang }) });
+    const data = await api("/api/analyze", { method: "POST", body: JSON.stringify({ text, lang, ...(photoData ? { image: photoData } : {}) }) });
     aiItems = (data.items || []).map((it) => {
       const sel = it.selected >= 0 ? it.selected : -1;
       return {
         name: it.name,
-        grams: it.grams,
+        q: makeQty(it.name, { qty: it.qty, unit: it.unit, units: it.units, grams: it.grams }),
         gramsEstimated: it.gramsEstimated,
         candidates: it.candidates || [],
         aiKcal: it.aiKcalPer100g,
@@ -909,7 +1121,7 @@ function renderAi() {
 
   const totalOut = h("strong");
   const updateTotal = () => {
-    const sum = aiItems.reduce((s, it) => s + (it.kcal100 != null && it.grams > 0 ? kcalOf(it.grams, it.kcal100) : 0), 0);
+    const sum = aiItems.reduce((s, it) => s + (it.kcal100 != null && it.q.grams > 0 ? kcalOf(it.q.grams, it.kcal100) : 0), 0);
     countTo(totalOut, sum);
   };
 
@@ -918,11 +1130,11 @@ function renderAi() {
     const eq = h("div", { class: "ai-eq" });
     const tagSlot = h("span");
     const refresh = () => {
-      const ok = it.kcal100 != null && it.grams > 0;
-      kcalOut.textContent = ok ? fmt(kcalOf(it.grams, it.kcal100)) : "—";
+      const ok = it.kcal100 != null && it.q.grams > 0;
+      kcalOut.textContent = ok ? fmt(kcalOf(it.q.grams, it.kcal100)) : "—";
       eq.textContent = ok
-        ? `${fmt1(it.grams)} G × ${fmt1(it.kcal100)} KCAL/100 G = ${fmt(kcalOf(it.grams, it.kcal100))} KCAL`
-        : t("FALTAN DATOS: ESCRIBE LAS KCAL/100 G");
+        ? `${fmt1(it.q.grams)} g × ${fmt1(it.kcal100)} kcal/100 g = ${fmt(kcalOf(it.q.grams, it.kcal100))} kcal`
+        : t("Faltan datos: escribe las kcal/100 g");
       const s = sourceOf(it);
       tagSlot.replaceChildren(h("span", { class: s.estimated ? "tag est" : "tag" }, s.estimated ? t("estimado por IA") : t(s.label)));
       updateTotal();
@@ -935,7 +1147,6 @@ function renderAi() {
     select.value = String(it.selected);
 
     const kcalInput = h("input", { type: "number", inputMode: "decimal", min: "0", max: "950", step: "any", value: it.kcal100 ?? "" });
-    const gramsInput = h("input", { type: "number", inputMode: "decimal", min: "1", max: "5000", step: "any", value: it.grams });
 
     select.onchange = () => {
       it.selected = Number(select.value);
@@ -945,40 +1156,40 @@ function renderAi() {
       refresh();
     };
     kcalInput.oninput = () => { it.kcal100 = validNum(kcalInput.value, 0, 950); it.manual = true; refresh(); };
-    gramsInput.oninput = () => { it.grams = validNum(gramsInput.value, 0, 5000) ?? 0; refresh(); };
 
     const card = h("div", { class: "ai-item", style: `--i:${i}` },
       h("div", { class: "ai-item-head" },
         h("div", {}, h("div", { class: "ai-item-name" }, it.name), tagSlot),
-        h("div", { class: "ai-item-kcal" }, kcalOut, h("small", {}, "KCAL")),
-        h("button", { class: "ai-remove", "aria-label": t("Quitar"), onclick: () => { aiItems.splice(i, 1); renderAi(); } }, "✕")),
+        h("div", { class: "ai-item-kcal" }, kcalOut, h("small", {}, "kcal")),
+        h("button", { class: "ai-remove icon-btn", type: "button", "aria-label": t("Quitar"), onclick: () => { aiItems.splice(i, 1); renderAi(); } }, icon("delete"))),
       eq,
+      qtyEditor(it.q, it.name, refresh, { estimated: it.gramsEstimated }),
       select,
       h("div", { class: "row" },
-        h("label", { class: "field" }, h("span", { class: "mono" }, t(it.gramsEstimated ? "Gramos (estimados)" : "Gramos")), gramsInput),
-        h("label", { class: "field" }, h("span", { class: "mono" }, "kcal / 100 g"), kcalInput)),
+        h("label", { class: "field" }, h("span", {}, "kcal / 100 g"), kcalInput)),
     );
     queueMicrotask(refresh);
     return card;
   });
 
-  const addAll = h("button", { class: "btn", onclick: () => {
-    const bad = aiItems.find((it) => it.kcal100 == null || !(it.grams >= 1));
+  const addAll = h("button", { class: "btn solid", type: "button", onclick: () => {
+    const bad = aiItems.find((it) => it.kcal100 == null || !(it.q.grams >= 1));
     if (bad) return toast(t("Revisa \"{name}\": faltan gramos o kcal.", { name: bad.name }));
     addEntries(aiItems.map((it) => {
       const s = sourceOf(it);
-      return { meal: mealSelect.value, name: it.name, grams: it.grams, kcal100: it.kcal100, source: s.label, estimated: s.estimated };
+      return { meal: mealSelect.value, name: it.name, grams: it.q.grams, kcal100: it.kcal100, source: s.label, estimated: s.estimated, ...qtyFields(it.q) };
     }));
     const n = aiItems.length;
     aiItems = [];
     $("#aiText").value = "";
+    setPhoto(null);
     renderAi();
     closeSheet(addSheet);
     setTimeout(() => toast(t(n === 1 ? "{n} alimento añadido" : "{n} alimentos añadidos", { n })), 550);
-  } }, t("Añadir al diario"));
+  } }, icon("check"), t("Añadir al diario"));
 
   box.replaceChildren(...cards,
-    h("div", { class: "ai-total" }, h("div", { class: "sum" }, h("span", {}, t("TOTAL KCAL")), totalOut), addAll));
+    h("div", { class: "ai-total" }, h("div", { class: "sum" }, h("span", {}, t("Total (kcal)")), totalOut), addAll));
 }
 
 // ----- Buscar (Open Food Facts) -----
@@ -994,17 +1205,17 @@ $("#searchForm").onsubmit = async (ev) => {
   try {
     const { products } = await api(`/api/off/search?q=${encodeURIComponent(q)}&lang=${lang}`);
     stop();
-    if (!products.length) return list.replaceChildren(h("li", { class: "msg" }, t("Sin resultados con calorías. Prueba otro nombre o usa la IA.")));
+    if (!products.length) return list.replaceChildren(h("li", { class: "msg" }, icon("info"), t("Sin resultados con calorías. Prueba otro nombre o usa la IA.")));
     list.replaceChildren(...products.map((p, i) => {
       const meta = [p.brand, p.quantity].filter(Boolean).join(" · ");
-      return h("li", { style: `--i:${i}` }, h("button", { onclick: () => showConfirm({ name: p.name, meta, kcal100: p.kcalPer100g, source: srcLabel(p.source) }) },
+      return h("li", { style: `--i:${i}` }, h("button", { onclick: () => showConfirm({ name: p.name, meta, kcal100: p.kcalPer100g, source: srcLabel(p.source), servingG: p.servingG, packageG: p.packageG }) },
         h("span", { class: "t" }, p.name),
         h("span", { class: "sub" }, meta || "—"),
-        h("span", { class: "k" }, fmt(p.kcalPer100g), h("small", {}, "KCAL/100 G"))));
+        h("span", { class: "k" }, fmt(p.kcalPer100g), h("small", {}, "kcal/100 g"))));
     }));
   } catch (err) {
     stop();
-    list.replaceChildren(h("li", { class: "msg" }, err.message));
+    list.replaceChildren(h("li", { class: "msg" }, icon("alert"), err.message));
   }
 };
 
@@ -1023,7 +1234,7 @@ async function lookupBarcode(code) {
       return;
     }
     status.textContent = "";
-    showConfirm({ name: product.name, meta: [product.brand, product.quantity].filter(Boolean).join(" · "), kcal100: product.kcalPer100g, source: srcLabel(product.source) });
+    showConfirm({ name: product.name, meta: [product.brand, product.quantity].filter(Boolean).join(" · "), kcal100: product.kcalPer100g, source: srcLabel(product.source), servingG: product.servingG, packageG: product.packageG });
   } catch (err) {
     stop();
     status.textContent = err.message;
@@ -1118,21 +1329,34 @@ $("#manualForm").onsubmit = (ev) => {
 
 const editSheet = $("#editSheet");
 let editing = null;
+let editQ = null;
+$("#editMeal").replaceChildren(...MEALS.map((m) => h("option", { value: m }, t(m))));
+function updateEditTotal() {
+  const k = validNum($("#editKcal").value, 0, 950);
+  $("#editTotal").textContent = editQ && k != null ? `${fmt1(editQ.grams)} g · ${fmt(kcalOf(editQ.grams, k))} kcal` : "";
+}
+$("#editKcal").oninput = updateEditTotal;
 function openEdit(entry, originEl) {
   editing = entry;
   $("#editTitle").textContent = entry.name;
-  $("#editGrams").value = entry.grams;
+  editQ = makeQty(entry.name, { qty: entry.unit ? entry.qty : entry.grams, unit: entry.unit || "g", units: entry.units, grams: entry.grams });
+  $("#editQty").replaceChildren(qtyEditor(editQ, entry.name, updateEditTotal));
   $("#editKcal").value = entry.kcal100;
+  $("#editMeal").value = entry.meal;
+  updateEditTotal();
   openSheet(editSheet, originEl);
 }
 $("#editForm").onsubmit = (ev) => {
   ev.preventDefault();
-  const g = validNum($("#editGrams").value, 1, 5000);
+  const g = validNum(editQ?.grams, 1, 5000);
   const k = validNum($("#editKcal").value, 0, 950);
   if (g == null || k == null) return toast(t("Revisa los datos."));
   if (k !== editing.kcal100) { editing.source = "Manual"; editing.estimated = false; }
   editing.grams = g;
   editing.kcal100 = k;
+  delete editing.qty; delete editing.unit; delete editing.units;
+  Object.assign(editing, qtyFields(editQ));
+  if (MEALS.includes($("#editMeal").value)) editing.meal = $("#editMeal").value;
   save(); render(); closeSheet(editSheet);
 };
 $("#editDelete").onclick = () => {
@@ -1243,6 +1467,7 @@ $("#importData").onchange = async (ev) => {
       days: data.days,
       profile: data.profile && typeof data.profile === "object" ? data.profile : store.profile,
       fasting: { ...FAST_DEFAULT, ...(data.fasting && typeof data.fasting === "object" ? data.fasting : store.fasting) },
+      unitPrefs: objOr(data.unitPrefs, store.unitPrefs ?? {}),
     };
     if (!Array.isArray(store.fasting.history)) store.fasting.history = [];
     save(); render(); renderFast(); closeSheet(settingsSheet);
@@ -1268,9 +1493,8 @@ function renderProfileCard() {
   const card = $("#profileCard");
   if (!p) return card.replaceChildren();
   card.replaceChildren(
-    h("span", { class: "mono label-s" }, t("Perfil")),
     h("div", { class: "profile-line" }, `${t(p.sex === "m" ? "Hombre" : "Mujer")} · ${t("{n} años", { n: p.age })} · ${fmtHeight(p.height)} · ${fmtWeight(p.weight)}`),
-    h("div", { class: "mono note" }, t("Metabolismo basal {bmr} · gasto estimado {tdee} kcal/día", { bmr: fmt(p.bmr), tdee: fmt(p.tdee) })));
+    h("div", { class: "note" }, t("Metabolismo basal {bmr} · gasto estimado {tdee} kcal/día", { bmr: fmt(p.bmr), tdee: fmt(p.tdee) })));
 }
 
 // ---------- Registro inicial (perfil) ----------
@@ -1645,8 +1869,8 @@ $("#obFinish").onclick = () => {
   const links = DONATIONS.filter((d) => typeof d?.url === "string" && /^https:\/\//.test(d.url) && d.label);
   const box = $("#donateLinks");
   box.replaceChildren(...(links.length
-    ? links.map((d) => h("a", { class: "btn solid-w", href: d.url, target: "_blank", rel: "noopener noreferrer", onpointerdown: () => rain?.burst(80) }, d.label, " ↗"))
-    : [h("p", { class: "mono note" }, t("Los enlaces para donar estarán disponibles muy pronto."))]));
+    ? links.map((d) => h("a", { class: "btn solid-w", href: d.url, target: "_blank", rel: "noopener noreferrer", onpointerdown: () => rain?.burst(80) }, icon("heart"), d.label, " ↗"))
+    : [h("p", { class: "empty" }, icon("gift"), t("Los enlaces para donar estarán disponibles muy pronto."))]));
 }
 
 /** Granero: los granos caen y se amontonan; si el montón crece demasiado, se derrumba. */
@@ -1804,7 +2028,7 @@ document.addEventListener("pointerdown", (ev) => {
 const soundBtn = $("#soundToggle");
 const paintSound = () => {
   soundBtn.setAttribute("aria-pressed", String(sound.enabled));
-  soundBtn.textContent = sound.enabled ? t("Sonidos: activados") : t("Sonidos: desactivados");
+  soundBtn.querySelector(".lbl").textContent = sound.enabled ? t("Sonidos: activados") : t("Sonidos: desactivados");
 };
 soundBtn.onclick = () => {
   sound.enabled = !sound.enabled;

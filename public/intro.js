@@ -39,6 +39,10 @@ export function playIntro({ reducedMotion = false, onExit, quick = false } = {})
     exiting = true;
     exitAt = performance.now() - t0;
     onExit?.();
+    // La barra inferior y el botón + entran mientras la entrada se disuelve.
+    const html = document.documentElement;
+    html.classList.add("chrome-in");
+    setTimeout(() => html.classList.remove("chrome-in"), 2600);
     root.classList.add("out");
     setTimeout(finish, reducedMotion ? 400 : 1150);
   };

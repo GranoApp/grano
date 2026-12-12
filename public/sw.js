@@ -1,10 +1,11 @@
 // Service worker: guarda la interfaz para que la app abra sin conexión.
 // Sube CACHE_VERSION cada vez que cambies archivos de public/ para que los móviles se actualicen.
-const CACHE_VERSION = "v23";
+const CACHE_VERSION = "v26";
 const CACHE = `calorias-${CACHE_VERSION}`;
 const SHELL = [
   "./",
   "index.html",
+  "tokens.css",
   "styles.css",
   "app.js",
   "viz.js",
@@ -13,6 +14,7 @@ const SHELL = [
   "fasting.js",
   "i18n.js", "intro.js", "sound.js", "first.js",
   "icons/favicon.svg",
+  "icons/ui.svg",
   "fonts/archivo.woff2",
   "fonts/instrument-serif.woff2",
   "fonts/instrument-serif-italic.woff2",

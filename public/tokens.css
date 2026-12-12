@@ -1,0 +1,36 @@
+/* Sistema común de GRANO., 1RM. y el reproductor.
+   Fondo siempre negro. Blanco = acento (acciones e información principales).
+   Grises en medio para superficies, separadores y texto secundario.
+   Todo redondeado. Contraste de texto ≥ 4.5:1 sobre cualquier superficie. */
+:root {
+  --bg: #000;          /* fondo de la app, siempre */
+  --s1: #111;          /* tarjeta / sección */
+  --s2: #1b1b1b;       /* tarjeta elevada, campos, hojas */
+  --s3: #262626;       /* pulsado, hover, chip activo suave */
+  --line: #2c2c2c;     /* separador suave */
+  --line-2: #3d3d3d;   /* borde de control */
+  --mute: #8f8f8f;     /* texto terciario (7.0:1 sobre #000, 5.6:1 sobre #1b1b1b) */
+  --soft: #c4c4c4;     /* texto secundario */
+  --fg: #fff;          /* texto principal y acento */
+  --on-fg: #000;       /* texto sobre blanco */
+
+  --r-xs: 8px; --r-sm: 12px; --r: 16px; --r-lg: 22px; --r-xl: 28px; --r-pill: 999px;
+  --gap: 16px;          /* separación estándar entre bloques */
+  --tap: 48px;          /* objetivo táctil mínimo */
+  --ui: "Archivo", system-ui, sans-serif;  /* texto de interfaz: font-stretch 100% */
+}
+
+/* Iconos: <svg class="ic"><use href="icons/ui.svg#nombre"/></svg> */
+.ic { width: 1.25em; height: 1.25em; flex: none; fill: currentColor; display: inline-block; vertical-align: -.22em; }
+.ic.lg { width: 24px; height: 24px; }
+.ic.xl { width: 32px; height: 32px; }
+
+/* Etiqueta de sección con icono y separador claro */
+.sec-h { display: flex; align-items: center; gap: 10px; padding: 0 0 12px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+.sec-h .ic { width: 22px; height: 22px; color: var(--fg); }
+.sec-h h2 { margin: 0; font: 800 1.15rem/1.1 var(--ui); font-stretch: 100%; text-transform: none; letter-spacing: 0; }
+.sec-h .aside { margin-left: auto; color: var(--mute); font: 500 .85rem/1.2 var(--ui); font-stretch: 100%; }
+
+.card { background: var(--s1); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; }
+.hint { color: var(--soft); font: 400 .95rem/1.45 var(--ui); font-stretch: 100%; }
+.meta { color: var(--mute); font: 500 .82rem/1.3 var(--ui); font-stretch: 100%; letter-spacing: .01em; }

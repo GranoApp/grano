@@ -18,6 +18,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -27,33 +28,31 @@
   <div class="dk-poster">
   <header class="top">
     <span aria-hidden="true"></span>
-    <button class="nav" id="prevDay" aria-label="Día anterior">←</button>
+    <button class="nav icon-btn" id="prevDay" aria-label="Día anterior"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-left"/></svg></button>
     <button class="day" id="dayLabel" aria-label="Abrir calendario" aria-expanded="false" aria-controls="cal">
       <span class="day-main" id="dayMain">Hoy</span>
-      <span class="day-sub mono"><span id="daySub"></span> <i class="caret" aria-hidden="true">▾</i></span>
+      <span class="day-sub"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#calendar"/></svg><span id="daySub"></span> <svg class="ic caret" aria-hidden="true"><use href="icons/ui.svg#chevron-down"/></svg></span>
     </button>
-    <button class="nav" id="nextDay" aria-label="Día siguiente">→</button>
-    <button class="nav top-settings" id="topSettings" type="button" aria-label="Ajustes">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></g><g fill="currentColor" stroke="#000" stroke-width="2"><circle cx="8" cy="6" r="3"/><circle cx="16" cy="12" r="3"/><circle cx="10" cy="18" r="3"/></g></svg>
-    </button>
+    <button class="nav icon-btn" id="nextDay" aria-label="Día siguiente"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-right"/></svg></button>
+    <button class="nav icon-btn top-settings" id="topSettings" type="button" aria-label="Ajustes"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#settings"/></svg></button>
   </header>
 
   <!-- Calendario desplegable -->
   <section class="cal" id="cal" hidden aria-label="Calendario">
     <div class="cal-head">
-      <button class="nav" id="calPrev" aria-label="Mes anterior">←</button>
+      <button class="nav icon-btn" id="calPrev" aria-label="Mes anterior"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-left"/></svg></button>
       <h2 class="cal-month" id="calMonth"></h2>
-      <button class="nav" id="calNext" aria-label="Mes siguiente">→</button>
+      <button class="nav icon-btn" id="calNext" aria-label="Mes siguiente"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-right"/></svg></button>
     </div>
-    <div class="cal-week mono" id="calWeek" aria-hidden="true"></div>
+    <div class="cal-week" id="calWeek" aria-hidden="true"></div>
     <div class="cal-grid" id="calGrid"></div>
-    <div class="cal-legend mono" aria-hidden="true">
+    <div class="cal-legend" aria-hidden="true">
       <span><i class="lg dot-s"></i>Por debajo</span><span><i class="lg dot-f"></i>En objetivo</span><span><i class="lg dot-o"></i>Por encima</span><span><i class="lg ring"></i>Ayuno</span>
     </div>
     <dl class="cal-stats" id="calStats"></dl>
     <div class="cal-actions">
-      <button class="btn ghost-w" type="button" id="calToday">Ir a hoy</button>
-      <button class="btn solid-w" type="button" id="calClose">Cerrar</button>
+      <button class="btn ghost-w" type="button" id="calToday"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#calendar"/></svg>Ir a hoy</button>
+      <button class="btn solid-w" type="button" id="calClose"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Cerrar</button>
     </div>
   </section>
 
@@ -61,49 +60,54 @@
     <canvas id="field" aria-label="Visualización de las calorías del día" role="img"></canvas>
   </section>
 
-  <nav class="modes mono" id="modes" aria-label="Tipo de visualización"></nav>
+  <nav class="modes" id="modes" aria-label="Tipo de visualización"></nav>
+  <p class="modes-hint">Elige una vista o toca el gráfico para cambiarla.</p>
 
   <section class="stats">
     <div class="stat">
-      <span class="label mono">Consumido</span>
+      <span class="label"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#fire"/></svg>Consumido</span>
       <span class="big" id="eatenValue">0</span>
     </div>
     <span class="of serif-it">de</span>
     <div class="stat">
-      <span class="label mono">Objetivo</span>
+      <span class="label"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#flag"/></svg>Objetivo</span>
       <span class="big outline" id="goalValue">0</span>
     </div>
   </section>
 
-    <p class="dk-keys mono" aria-label="Atajos de teclado">
+    <p class="dk-keys" aria-label="Atajos de teclado">
       <span><kbd>←</kbd><kbd>→</kbd> Día</span><span><kbd>1–4</kbd> Vista</span><span><kbd>N</kbd> Añadir</span><span><kbd>C</kbd> Calendario</span>
     </p>
   </div>
 
   <div class="dk-diary">
   <section class="fast" id="fast" aria-labelledby="fastTitle">
-    <div class="fast-head">
+    <div class="sec-h">
+      <svg class="ic" aria-hidden="true"><use href="icons/ui.svg#clock"/></svg>
       <h2 class="fast-title" id="fastTitle" data-i18n="@fastTitle">Ayuno <em>intermitente</em></h2>
-      <button class="fast-proto mono" id="fastProto" type="button">16:8 ▾</button>
+      <button class="fast-proto" id="fastProto" type="button" aria-label="Cambiar protocolo de ayuno"><span id="fastProtoTxt">16:8</span><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-down"/></svg></button>
     </div>
-    <div class="fast-body">
-      <canvas class="fast-ring" id="fastRing" aria-hidden="true"></canvas>
-      <div class="fast-info">
-        <span class="mono label-s" id="fastState">Sin ayuno</span>
-        <span class="fast-time" id="fastTime">00:00:00</span>
-        <span class="mono note" id="fastSub"></span>
-        <span class="fast-stage serif-it" id="fastStage"></span>
+    <p class="fast-intro">Cuenta las horas sin comer entre tu última comida y la siguiente.</p>
+    <div class="fast-card">
+      <div class="fast-body">
+        <canvas class="fast-ring" id="fastRing" aria-hidden="true"></canvas>
+        <div class="fast-info">
+          <span class="label-s" id="fastState">Sin ayuno</span>
+          <span class="fast-time" id="fastTime">00:00:00</span>
+          <span class="note" id="fastSub"></span>
+          <span class="fast-stage" id="fastStage"></span>
+        </div>
       </div>
-    </div>
-    <!-- Fases: la actual, una línea de tiempo con todas y el detalle de la que elijas -->
-    <div class="fp" id="fastPhases">
-      <div class="fp-now" id="fpNow"></div>
-      <div class="fp-line" id="fpLine" role="group" aria-label="Fases del ayuno"></div>
-      <div class="fp-detail" id="fpDetail" aria-live="polite"></div>
-    </div>
-    <div class="fast-actions">
-      <button class="btn solid-w" type="button" id="fastToggle">Empezar ayuno</button>
-      <button class="btn ghost-w" type="button" id="fastOpen">Historial</button>
+      <!-- Fases: la actual, una línea de tiempo con todas y el detalle de la que elijas -->
+      <div class="fp" id="fastPhases">
+        <div class="fp-now" id="fpNow"></div>
+        <div class="fp-line" id="fpLine" role="group" aria-label="Fases del ayuno"></div>
+        <div class="fp-detail" id="fpDetail" aria-live="polite"></div>
+      </div>
+      <div class="fast-actions">
+        <button class="btn solid-w" type="button" id="fastToggle"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#play"/></svg><span class="lbl">Empezar ayuno</span></button>
+        <button class="btn ghost-w" type="button" id="fastOpen"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chart"/></svg>Historial</button>
+      </div>
     </div>
   </section>
 
@@ -116,13 +120,13 @@
 
   <section class="donate" id="donate" aria-labelledby="donateTitle">
     <div class="donate-body">
-      <span class="mono label-s">Apoya el proyecto</span>
-      <h2 class="donate-title" id="donateTitle" data-i18n="@donateTitle">GRANO es <em>gratis</em>.<br>Siempre.</h2>
-      <p class="donate-text serif-it">Sin anuncios, sin suscripciones y sin vender tus datos. Y de código abierto: cualquiera puede ver cómo funciona, comprobar qué hace con sus datos y proponer mejoras. Si te ayuda, puedes apoyarlo con una donación voluntaria: cada grano cuenta.</p>
-      <p class="donate-oss mono"><span>Código abierto · AGPL-3.0</span><a data-source hidden rel="noopener">Ver el código →</a></p>
+      <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#heart"/></svg><h2 class="label-s">Apoya el proyecto</h2></div>
+      <p class="donate-title" id="donateTitle" data-i18n="@donateTitle">GRANO es <em>gratis</em>.<br>Siempre.</p>
+      <p class="donate-text">Sin anuncios, sin suscripciones y sin vender tus datos. Y de código abierto: cualquiera puede ver cómo funciona, comprobar qué hace con sus datos y proponer mejoras. Si te ayuda, puedes apoyarlo con una donación voluntaria: cada grano cuenta.</p>
+      <p class="donate-oss"><span><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#unlock"/></svg>Código abierto · AGPL-3.0</span><a data-source hidden rel="noopener"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#link"/></svg>Ver el código →</a></p>
       <div class="donate-links" id="donateLinks"></div>
       <canvas class="donate-field" id="donateField" aria-hidden="true"></canvas>
-      <p class="note mono" data-i18n="@donateNote">Las donaciones son voluntarias y no desbloquean nada: la app es gratis para todo el mundo. Una parte va a su creador y la mayor parte, a mantenerla y mejorarla (GRANO no es una entidad sin ánimo de lucro). Se gestionan en una plataforma externa con su propia política de privacidad. <a href="legal/terminos.html#donaciones">Condiciones</a>.</p>
+      <p class="note" data-i18n="@donateNote">Las donaciones son voluntarias y no desbloquean nada: la app es gratis para todo el mundo. Una parte va a su creador y la mayor parte, a mantenerla y mejorarla (GRANO no es una entidad sin ánimo de lucro). Se gestionan en una plataforma externa con su propia política de privacidad. <a href="legal/terminos.html#donaciones">Condiciones</a>.</p>
     </div>
   </section>
 
@@ -131,12 +135,12 @@
     <span class="brand-tag serif-it">cada grano cuenta</span>
   </section>
 
-  <footer class="foot mono">
-    <button id="openSettings">Ajustes</button>
-    <label class="lang-pick"><span class="sr-only">Idioma</span><select id="langSelect" aria-label="Idioma"></select></label>
+  <footer class="foot">
+    <button class="btn" id="openSettings"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#settings"/></svg>Ajustes</button>
+    <label class="lang-pick"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chat"/></svg><span class="sr-only">Idioma</span><select id="langSelect" aria-label="Idioma"></select></label>
     <span>USDA · Open Food Facts · AESAN · IA</span>
   </footer>
-  <nav class="legal-links mono" aria-label="Información legal">
+  <nav class="legal-links" aria-label="Información legal">
     <a href="legal/aviso-legal.html">Aviso legal</a>
     <a href="legal/privacidad.html">Privacidad</a>
     <a href="legal/cookies.html">Cookies</a>
@@ -149,94 +153,110 @@
   <nav class="tabbar" id="tabbar" aria-label="Secciones">
     <i class="tabbar-ink" aria-hidden="true"></i>
     <button type="button" data-tab="hoy" aria-current="page">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="7.5" cy="9" r="1.6"/><circle cx="16.5" cy="9" r="1.6"/><circle cx="12" cy="12" r="2.2"/><circle cx="7.5" cy="15" r="1.6"/><circle cx="16.5" cy="15" r="1.6"/><circle cx="12" cy="19" r="1.6"/></g></svg>
+      <svg class="ic" aria-hidden="true"><use href="icons/ui.svg#home"/></svg>
       <span>Hoy</span>
     </button>
     <button type="button" data-tab="ayuno">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2.4"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+      <svg class="ic" aria-hidden="true"><use href="icons/ui.svg#clock"/></svg>
       <span>Ayuno</span>
     </button>
     <button type="button" data-tab="ajustes">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="1.6"><path d="M3 6h18M3 12h18M3 18h18"/></g><g fill="currentColor"><circle cx="8" cy="6" r="2.4"/><circle cx="16" cy="12" r="2.4"/><circle cx="10" cy="18" r="2.4"/></g></svg>
+      <svg class="ic" aria-hidden="true"><use href="icons/ui.svg#settings"/></svg>
       <span>Ajustes</span>
     </button>
   </nav>
 
-  <button class="fab" id="openAdd" aria-label="Añadir comida"><span>+</span></button>
+  <button class="fab" id="openAdd" aria-label="Añadir comida"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#plus"/></svg><span>Añadir</span></button>
 
-  <!-- Hoja para añadir (pantalla completa en blanco) -->
+  <!-- Hoja para añadir -->
   <dialog id="addSheet" class="sheet">
     <div class="sheet-inner">
       <div class="sheet-head">
-        <label class="meal-pick mono">
+        <label class="meal-pick">
           <span>Añadir a</span>
           <select id="mealSelect" aria-label="Tipo de comida"></select>
         </label>
-        <button class="close mono" data-close aria-label="Cerrar">Cerrar ✕</button>
+        <button class="close" data-close aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Cerrar</button>
       </div>
 
-      <nav class="tabs mono" role="tablist">
-        <button role="tab" data-tab="ai" aria-selected="true">IA</button>
-        <button role="tab" data-tab="search">Buscar</button>
-        <button role="tab" data-tab="barcode" data-i18n="@tabCode">Código</button>
-        <button role="tab" data-tab="manual">Manual</button>
+      <section class="recents" id="recentsBox" hidden>
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#repeat"/></svg><h2>Recientes</h2><span class="aside">Toca para repetir</span></div>
+        <div class="recents-list" id="recents"></div>
+      </section>
+
+      <nav class="tabs" role="tablist" aria-label="Forma de añadir">
+        <button role="tab" data-tab="ai" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#sparkle"/></svg>IA</button>
+        <button role="tab" data-tab="search"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#search"/></svg>Buscar</button>
+        <button role="tab" data-tab="barcode"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#barcode"/></svg><span data-i18n="@tabCode">Código</span></button>
+        <button role="tab" data-tab="manual"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#edit"/></svg>Manual</button>
         <span class="tab-ink" aria-hidden="true"></span>
       </nav>
 
       <section class="tab-panel" data-panel="ai">
         <h2 class="display" data-i18n="@hAi">¿Qué has <em>comido</em>?</h2>
-        <textarea id="aiText" rows="3" maxlength="600"
+        <p class="hint">Escríbelo con tus palabras o haz una foto del plato. Podrás revisar cada alimento antes de añadirlo.</p>
+        <textarea id="aiText" rows="3" maxlength="600" aria-label="Qué has comido"
           placeholder="150 g de arroz cocido, 200 g de pollo a la plancha y un plátano"></textarea>
-        <button class="btn solid wide" id="aiRun"><span class="btn-text">Calcular</span></button>
-        <p class="note mono">La IA reconoce alimentos y gramos. Las kcal salen de USDA FoodData Central. Revisa siempre el resultado.</p>
+        <div class="photo-row">
+          <label class="btn file-btn photo-pick" id="photoPick"><input type="file" accept="image/*" id="photoInput" hidden><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#camera"/></svg><span>Foto del plato</span></label>
+          <div class="photo-prev" id="photoPrev" hidden>
+            <img id="photoImg" alt="Foto del plato">
+            <button type="button" class="photo-clear" id="photoClear" aria-label="Quitar foto"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg></button>
+          </div>
+        </div>
+        <button class="btn solid wide" id="aiRun"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#sparkle"/></svg><span class="btn-text">Calcular</span></button>
+        <p class="note">La IA reconoce alimentos y cantidades, también en una foto. Las kcal salen de USDA FoodData Central. Revisa siempre el resultado.</p>
         <div id="aiResults"></div>
       </section>
 
       <section class="tab-panel" data-panel="search" hidden>
         <h2 class="display" data-i18n="@hSearch">Buscar <em>producto</em></h2>
+        <p class="hint">Busca productos envasados por su nombre o su marca y elige el tuyo.</p>
         <form id="searchForm" class="row">
-          <input id="searchInput" type="search" placeholder="yogur griego, galletas…" minlength="2" maxlength="80" required>
-          <button class="btn solid" type="submit">Buscar</button>
+          <input id="searchInput" type="search" placeholder="yogur griego, galletas…" aria-label="Buscar producto" minlength="2" maxlength="80" required>
+          <button class="btn solid" type="submit"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#search"/></svg>Buscar</button>
         </form>
         <ul class="list" id="searchResults"></ul>
       </section>
 
       <section class="tab-panel" data-panel="barcode" hidden>
         <h2 class="display" data-i18n="@hBarcode">Código de <em>barras</em></h2>
-        <button class="btn solid wide" id="scanStart">Escanear con la cámara</button>
+        <p class="hint">Escanea el código de barras del envase con la cámara o escribe sus números.</p>
+        <button class="btn solid wide" id="scanStart"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#barcode"/></svg>Escanear con la cámara</button>
         <div class="scanner" id="scanner" hidden>
           <div class="scan-frame"><video id="scanVideo" playsinline muted></video><i class="scan-line"></i></div>
-          <button class="btn wide" id="scanStop">Detener</button>
+          <button class="btn wide" id="scanStop"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Detener</button>
         </div>
         <form id="barcodeForm" class="row">
-          <input id="barcodeInput" inputmode="numeric" pattern="\d{6,14}" placeholder="o escribe el código" required>
-          <button class="btn" type="submit">Buscar</button>
+          <input id="barcodeInput" inputmode="numeric" pattern="\d{6,14}" placeholder="o escribe el código" aria-label="Código de barras" required>
+          <button class="btn" type="submit"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#search"/></svg>Buscar</button>
         </form>
-        <p class="note mono" id="barcodeStatus"></p>
+        <p class="note" id="barcodeStatus"></p>
       </section>
 
       <section class="tab-panel" data-panel="manual" hidden>
         <h2 class="display" data-i18n="@hManual">A <em>mano</em></h2>
+        <p class="hint">Para lo que no encuentres: copia el nombre y las kcal por 100 g de la etiqueta.</p>
         <form id="manualForm" class="stack">
-          <label class="field"><span class="mono">Nombre</span><input id="manName" required maxlength="80"></label>
+          <label class="field"><span>Nombre</span><input id="manName" required maxlength="80"></label>
           <div class="row">
-            <label class="field"><span class="mono">Gramos</span><input id="manGrams" type="number" inputmode="decimal" min="1" max="5000" step="any" required></label>
-            <label class="field"><span class="mono">kcal / 100 g</span><input id="manKcal" type="number" inputmode="decimal" min="0" max="950" step="any" required></label>
+            <label class="field"><span>Gramos</span><input id="manGrams" type="number" inputmode="decimal" min="1" max="5000" step="any" required></label>
+            <label class="field"><span>kcal / 100 g</span><input id="manKcal" type="number" inputmode="decimal" min="0" max="950" step="any" required></label>
           </div>
-          <button class="btn solid wide" type="submit">Añadir</button>
+          <button class="btn solid wide" type="submit"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#plus"/></svg>Añadir</button>
         </form>
       </section>
 
       <section class="confirm" id="confirmBox" hidden>
-        <div class="confirm-name serif" id="confirmName"></div>
-        <div class="confirm-meta mono" id="confirmMeta"></div>
+        <div class="confirm-name" id="confirmName"></div>
+        <div class="confirm-meta" id="confirmMeta"></div>
         <div class="row">
-          <label class="field"><span class="mono">Gramos</span><input id="confirmGrams" type="number" inputmode="decimal" min="1" max="5000" step="any" value="100"></label>
-          <div class="confirm-kcal"><span class="big-ink" id="confirmKcal">0</span><span class="mono">kcal</span></div>
+          <div class="qty-slot" id="confirmQty"></div>
+          <div class="confirm-kcal"><span class="big-ink" id="confirmKcal">0</span><span>kcal</span></div>
         </div>
         <div class="row">
-          <button class="btn" id="confirmCancel">Cancelar</button>
-          <button class="btn solid" id="confirmAdd">Añadir</button>
+          <button class="btn" id="confirmCancel"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Cancelar</button>
+          <button class="btn solid" id="confirmAdd"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#plus"/></svg>Añadir</button>
         </div>
       </section>
     </div>
@@ -244,67 +264,100 @@
 
   <dialog id="editSheet" class="sheet card">
     <form id="editForm" class="stack" method="dialog">
-      <span class="mono label-s">Editar</span>
-      <h2 class="display small" id="editTitle"></h2>
+      <div class="sheet-head"><h2 class="sheet-title"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#edit"/></svg>Editar</h2><button class="close" type="button" data-close aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Cerrar</button></div>
+      <h3 class="display small" id="editTitle"></h3>
+      <p class="hint">Cambia la cantidad, las kcal o la comida. El total se actualiza al momento.</p>
+      <div class="qty-slot" id="editQty"></div>
       <div class="row">
-        <label class="field"><span class="mono">Gramos</span><input id="editGrams" type="number" inputmode="decimal" min="1" max="5000" step="any" required></label>
-        <label class="field"><span class="mono">kcal / 100 g</span><input id="editKcal" type="number" inputmode="decimal" min="0" max="950" step="any" required></label>
+        <label class="field"><span>kcal / 100 g</span><input id="editKcal" type="number" inputmode="decimal" min="0" max="950" step="any" required></label>
+        <label class="field"><span>Mover a</span><select id="editMeal"></select></label>
       </div>
+      <p class="qty-total" id="editTotal"></p>
       <div class="row">
-        <button class="btn" type="button" id="editDelete">Eliminar</button>
-        <button class="btn" type="button" data-close>Cancelar</button>
-        <button class="btn solid" type="submit">Guardar</button>
+        <button class="btn" type="button" data-close><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Cancelar</button>
+        <button class="btn solid" type="submit"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#check"/></svg>Guardar</button>
       </div>
+      <button class="btn quiet wide" type="button" id="editDelete"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#delete"/></svg>Eliminar</button>
     </form>
   </dialog>
 
   <dialog id="fastSheet" class="sheet card">
     <form class="stack" method="dialog" id="fastForm">
-      <div class="sheet-head"><h2 class="display small">Ayuno</h2><button class="close mono" type="button" data-close>Cerrar ✕</button></div>
-      <p class="warn" id="fastWarn">El ayuno intermitente no es adecuado para todo el mundo. Evítalo o consúltalo antes con un profesional sanitario si estás embarazada o en lactancia, tienes diabetes u otra enfermedad, tomas medicación, eres menor de edad o tienes o has tenido un trastorno de la conducta alimentaria.</p>
+      <div class="sheet-head"><h2 class="sheet-title"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#clock"/></svg>Ayuno</h2><button class="close" type="button" data-close aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Cerrar</button></div>
+      <p class="warn"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#alert"/></svg><span id="fastWarn">El ayuno intermitente no es adecuado para todo el mundo. Evítalo o consúltalo antes con un profesional sanitario si estás embarazada o en lactancia, tienes diabetes u otra enfermedad, tomas medicación, eres menor de edad o tienes o has tenido un trastorno de la conducta alimentaria.</span></p>
 
-      <span class="mono label-s">Protocolo (horas de ayuno : horas para comer)</span>
-      <div class="pick" id="fastPick"></div>
-      <label class="field" id="fastCustomWrap" hidden><span class="mono">Horas de ayuno (10–48)</span><input id="fastCustom" type="number" inputmode="numeric" min="10" max="48" step="1"></label>
-      <label class="field"><span class="mono">Hora a la que empiezas a comer</span><input id="fastWindow" type="time" step="900"></label>
-      <p class="note mono" id="fastWindowNote"></p>
-
-      <div id="fastCurrent" hidden>
-        <label class="field"><span class="mono">Inicio del ayuno actual (corrígelo si empezaste antes)</span><input id="fastStart" type="datetime-local"></label>
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#clock"/></svg><h3>Protocolo</h3><span class="aside">horas de ayuno : horas para comer</span></div>
+        <div class="pick" id="fastPick"></div>
+        <label class="field" id="fastCustomWrap" hidden><span>Horas de ayuno (10–48)</span><input id="fastCustom" type="number" inputmode="numeric" min="10" max="48" step="1"></label>
+        <label class="field"><span>Hora a la que empiezas a comer</span><input id="fastWindow" type="time" step="900"></label>
+        <p class="note" id="fastWindowNote"></p>
+        <div id="fastCurrent" hidden>
+          <label class="field"><span>Inicio del ayuno actual (corrígelo si empezaste antes)</span><input id="fastStart" type="datetime-local"></label>
+        </div>
+        <button class="btn solid wide" type="submit"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#check"/></svg>Guardar</button>
       </div>
-      <button class="btn solid wide" type="submit">Guardar</button>
 
-      <span class="mono label-s">Tus números</span>
-      <dl class="fast-stats" id="fastStats"></dl>
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#ranking"/></svg><h3>Tus números</h3></div>
+        <dl class="fast-stats" id="fastStats"></dl>
+      </div>
 
-      <span class="mono label-s">Últimos ayunos</span>
-      <div class="fast-bars" id="fastBars"></div>
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chart"/></svg><h3>Últimos ayunos</h3></div>
+        <div class="fast-bars" id="fastBars"></div>
+      </div>
 
-      <span class="mono label-s">Fases aproximadas</span>
-      <ol class="fast-stages" id="fastStages"></ol>
-      <p class="note mono" data-i18n="@fastNote">Orientativo: el momento de cada fase varía mucho entre personas. Bebe agua durante el ayuno. Según las revisiones más recientes, el ayuno intermitente ayuda a perder peso de forma parecida a comer algo menos cada día, no más. <a href="legal/ciencia.html">Fuentes</a>.</p>
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#moon"/></svg><h3>Fases aproximadas</h3></div>
+        <ol class="fast-stages" id="fastStages"></ol>
+        <p class="note" data-i18n="@fastNote">Orientativo: el momento de cada fase varía mucho entre personas. Bebe agua durante el ayuno. Según las revisiones más recientes, el ayuno intermitente ayuda a perder peso de forma parecida a comer algo menos cada día, no más. <a href="legal/ciencia.html">Fuentes</a>.</p>
+      </div>
 
-      <span class="mono label-s">Historial</span>
-      <ul class="fast-history" id="fastHistory"></ul>
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#list"/></svg><h3>Historial</h3></div>
+        <ul class="fast-history" id="fastHistory"></ul>
+      </div>
     </form>
   </dialog>
 
   <dialog id="settingsSheet" class="sheet card">
     <form id="settingsForm" class="stack" method="dialog">
-      <div class="sheet-head"><h2 class="display small">Ajustes</h2><button class="close mono" type="button" data-close>Cerrar ✕</button></div>
-      <div class="profile-card" id="profileCard"></div>
-      <button class="btn wide" type="button" id="editProfile">Editar perfil y recalcular</button>
-      <label class="field"><span class="mono">Objetivo diario (kcal) · puedes ajustarlo a mano</span><input id="setGoal" type="number" inputmode="numeric" min="500" max="10000" step="1" required></label>
-      <label class="field"><span class="mono">Código de acceso (si lo configuraste en el servidor)</span><input id="setCode" type="password" autocomplete="off" maxlength="100"></label>
-      <button class="btn solid wide" type="submit">Guardar</button>
-      <p class="note mono">Tus datos solo se guardan en este dispositivo. Haz copias de seguridad de vez en cuando.</p>
-      <div class="row">
-        <button class="btn" type="button" id="exportData">Exportar copia</button>
-        <label class="btn file-btn">Importar copia<input type="file" id="importData" accept="application/json,.json" hidden></label>
+      <div class="sheet-head"><h2 class="sheet-title"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#settings"/></svg>Ajustes</h2><button class="close" type="button" data-close aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#close"/></svg>Cerrar</button></div>
+
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#user"/></svg><h3>Tu perfil</h3></div>
+        <div class="profile-card" id="profileCard"></div>
+        <button class="btn wide" type="button" id="editProfile"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#edit"/></svg>Editar perfil y recalcular</button>
       </div>
-      <button class="btn wide" type="button" id="soundToggle" aria-pressed="true">Sonidos: activados</button>
-      <button class="btn wide" type="button" id="wipeData">Borrar todos mis datos</button>
-      <p class="note mono" data-i18n="@credits">Datos: Open Food Facts (ODbL; productos de más de 180 países), USDA FoodData Central (dominio público; alimentos genéricos y productos de marca) y AESAN (alimentos comercializados en España, 2022). IA: Cloudflare Workers AI. Fuentes: Archivo, Instrument Serif y JetBrains Mono (OFL). Código abierto bajo AGPL-3.0<a data-source hidden rel="noopener"> (ver código)</a>. <a href="legal/ciencia.html">Ciencia y fuentes</a> · <a href="legal/privacidad.html">Privacidad</a> · <a href="legal/terminos.html">Términos</a></p>
+
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#flag"/></svg><h3>Objetivo diario</h3></div>
+        <label class="field"><span>Calorías al día (kcal) · puedes ajustarlo a mano</span><input id="setGoal" type="number" inputmode="numeric" min="500" max="10000" step="1" required></label>
+        <label class="field"><span>Código de acceso (si lo configuraste en el servidor)</span><input id="setCode" type="password" autocomplete="off" maxlength="100"></label>
+        <p class="note">Casi nadie lo necesita: déjalo vacío si no sabes qué es.</p>
+        <button class="btn solid wide" type="submit"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#check"/></svg>Guardar</button>
+      </div>
+
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#folder"/></svg><h3>Tus datos</h3></div>
+        <p class="note">Tus datos solo se guardan en este dispositivo. Haz copias de seguridad de vez en cuando.</p>
+        <div class="row">
+          <button class="btn" type="button" id="exportData"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#download"/></svg>Exportar copia</button>
+          <label class="btn file-btn"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#upload"/></svg>Importar copia<input type="file" id="importData" accept="application/json,.json" hidden></label>
+        </div>
+        <button class="btn quiet wide" type="button" id="wipeData"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#delete"/></svg>Borrar todos mis datos</button>
+      </div>
+
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#volume"/></svg><h3>Sonido</h3></div>
+        <button class="btn wide switch-btn" type="button" id="soundToggle" aria-pressed="true"><span class="lbl">Sonidos: activados</span></button>
+      </div>
+
+      <div class="set-group">
+        <div class="sec-h"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#info"/></svg><h3>Créditos</h3></div>
+        <p class="note" data-i18n="@credits">Datos: Open Food Facts (ODbL; productos de más de 180 países), USDA FoodData Central (dominio público; alimentos genéricos y productos de marca) y AESAN (alimentos comercializados en España, 2022). IA: Cloudflare Workers AI. Fuentes: Archivo, Instrument Serif y JetBrains Mono (OFL). Iconos: pack FREE de SunGraphica (sungraphica.itch.io). Código abierto bajo AGPL-3.0<a data-source hidden rel="noopener"> (ver código)</a>. <a href="legal/ciencia.html">Ciencia y fuentes</a> · <a href="legal/privacidad.html">Privacidad</a> · <a href="legal/terminos.html">Términos</a></p>
+      </div>
     </form>
   </dialog>
 
@@ -312,58 +365,60 @@
   <dialog id="onboard" class="sheet onboard" aria-labelledby="obTitle">
     <div class="ob-top">
       <div class="ob-dots" id="obDots" aria-hidden="true"></div>
-      <button class="ob-back mono" id="obBack" type="button">← Atrás</button>
+      <button class="ob-back" id="obBack" type="button"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-left"/></svg>Atrás</button>
     </div>
 
     <section class="ob-step" data-step="welcome">
-      <div class="ob-lang"><span class="mono label-s">Bienvenida</span><select id="obLang" class="mono" aria-label="Idioma"></select></div>
+      <div class="ob-lang"><span class="label-s">Bienvenida</span><select id="obLang" aria-label="Idioma"></select></div>
       <h2 class="ob-title" id="obTitle">GRANO<i class="brand-dot"></i></h2>
-      <p class="ob-lead serif-it">Un contador de calorías sin ruido. Antes de empezar, cinco datos para calcular cuánta energía necesitas al día.</p>
-      <ul class="ob-points mono">
-        <li>Tus datos se quedan en este dispositivo</li>
-        <li>Sin cuentas, sin anuncios, sin suscripción</li>
-        <li>Código abierto: puedes ver cómo funciona</li>
-        <li>Es una estimación, no un consejo médico</li>
+      <p class="ob-lead">Un contador de calorías sin ruido. Antes de empezar, cinco datos para calcular cuánta energía necesitas al día.</p>
+      <ul class="ob-points">
+        <li><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#lock"/></svg>Tus datos se quedan en este dispositivo</li>
+        <li><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#check"/></svg>Sin cuentas, sin anuncios, sin suscripción</li>
+        <li><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#unlock"/></svg>Código abierto: puedes ver cómo funciona</li>
+        <li><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#first-aid"/></svg>Es una estimación, no un consejo médico</li>
       </ul>
       <label class="ob-check"><input type="checkbox" id="obAccept"> <span data-i18n="@obAccept">He leído y acepto los <a href="legal/terminos.html" target="_blank" rel="noopener">términos</a> y la <a href="legal/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
-      <button class="btn solid-w wide" type="button" data-next>Empezar</button>
+      <button class="btn solid-w wide" type="button" data-next>Empezar<svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-right"/></svg></button>
     </section>
 
     <section class="ob-step" data-step="you" hidden>
-      <span class="mono label-s">01 · Sobre ti</span>
+      <span class="label-s">01 · Sobre ti</span>
       <h2 class="ob-q" data-i18n="@qSex">Sexo <em>biológico</em></h2>
       <div class="ob-options two" data-group="sex">
         <button type="button" data-value="f">Mujer</button>
         <button type="button" data-value="m">Hombre</button>
       </div>
-      <p class="note mono">La fórmula de Mifflin-St Jeor usa el sexo biológico para estimar el metabolismo basal.</p>
+      <p class="note">La fórmula de Mifflin-St Jeor usa el sexo biológico para estimar el metabolismo basal.</p>
       <h2 class="ob-q">Edad</h2>
-      <div class="ob-number"><input id="obAge" type="number" inputmode="numeric" min="14" max="100" step="1" value="30"><span class="mono">años</span></div>
-      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+      <div class="ob-number"><input id="obAge" type="number" inputmode="numeric" min="14" max="100" step="1" value="30" aria-label="Edad"><span>años</span></div>
+      <button class="btn solid-w wide" type="button" data-next>Siguiente<svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-right"/></svg></button>
     </section>
 
     <section class="ob-step" data-step="height" hidden>
-      <span class="mono label-s">02 · Altura</span>
+      <span class="label-s">02 · Altura</span>
       <h2 class="ob-q" data-i18n="@qHeight">¿Cuánto <em>mides</em>?</h2>
-      <div class="unit-switch mono" data-unit="height" role="group" aria-label="Unidad de altura"><button type="button" data-u="cm">cm</button><button type="button" data-u="ft">ft · in</button></div>
-      <div class="ob-number xl" data-u="cm"><input id="obHeight" type="number" inputmode="decimal" min="120" max="230" step="1" value="170"><span class="mono">cm</span></div>
-      <div class="ob-number xl ft" data-u="ft" hidden><input id="obFt" type="number" inputmode="numeric" min="3" max="7" step="1" value="5" aria-label="Pies"><span class="mono">ft</span><input id="obIn" type="number" inputmode="numeric" min="0" max="11" step="1" value="7" aria-label="Pulgadas"><span class="mono">in</span></div>
+      <div class="unit-switch" data-unit="height" role="group" aria-label="Unidad de altura"><button type="button" data-u="cm">cm</button><button type="button" data-u="ft">ft · in</button></div>
+      <div class="ob-number xl" data-u="cm"><input id="obHeight" type="number" inputmode="decimal" min="120" max="230" step="1" value="170" aria-label="Altura"><span>cm</span></div>
+      <div class="ob-number xl ft" data-u="ft" hidden><input id="obFt" type="number" inputmode="numeric" min="3" max="7" step="1" value="5" aria-label="Pies"><span>ft</span><input id="obIn" type="number" inputmode="numeric" min="0" max="11" step="1" value="7" aria-label="Pulgadas"><span>in</span></div>
       <input class="ruler" id="obHeightR" type="range" min="120" max="230" step="1" value="170" aria-label="Altura en centímetros">
-      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+      <p class="note">Desliza la regla o escribe el número.</p>
+      <button class="btn solid-w wide" type="button" data-next>Siguiente<svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-right"/></svg></button>
     </section>
 
     <section class="ob-step" data-step="weight" hidden>
-      <span class="mono label-s">03 · Peso</span>
+      <span class="label-s">03 · Peso</span>
       <h2 class="ob-q" data-i18n="@qWeight">¿Cuánto <em>pesas</em>?</h2>
-      <div class="unit-switch mono" data-unit="weight" role="group" aria-label="Unidad de peso"><button type="button" data-u="kg">kg</button><button type="button" data-u="lb">lb</button></div>
-      <div class="ob-number xl"><input id="obWeight" type="number" inputmode="decimal" min="30" max="300" step="0.1" value="70"><span class="mono" id="obWeightU">kg</span></div>
+      <div class="unit-switch" data-unit="weight" role="group" aria-label="Unidad de peso"><button type="button" data-u="kg">kg</button><button type="button" data-u="lb">lb</button></div>
+      <div class="ob-number xl"><input id="obWeight" type="number" inputmode="decimal" min="30" max="300" step="0.1" value="70" aria-label="Peso"><span id="obWeightU">kg</span></div>
       <input class="ruler" id="obWeightR" type="range" min="30" max="200" step="0.5" value="70" aria-label="Peso en kilos">
-      <p class="ob-bmi mono" id="obBmi"></p>
-      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+      <p class="ob-bmi" id="obBmi"></p>
+      <p class="note">Desliza la regla o escribe el número.</p>
+      <button class="btn solid-w wide" type="button" data-next>Siguiente<svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-right"/></svg></button>
     </section>
 
     <section class="ob-step" data-step="activity" hidden>
-      <span class="mono label-s">04 · Actividad</span>
+      <span class="label-s">04 · Actividad</span>
       <h2 class="ob-q" data-i18n="@qActivity">¿Cuánto te <em>mueves</em>?</h2>
       <div class="ob-options list" data-group="activity">
         <button type="button" data-value="1.2"><b>Muy sedentaria</b><span>Trabajo sentado, casi sin moverte ni hacer ejercicio</span></button>
@@ -372,32 +427,32 @@
         <button type="button" data-value="1.725"><b>Alta</b><span>Ejercicio intenso 6–7 días por semana</span></button>
         <button type="button" data-value="1.9"><b>Muy alta</b><span>Trabajo físico y entrenamiento diario</span></button>
       </div>
-      <button class="btn solid-w wide" type="button" data-next>Siguiente</button>
+      <button class="btn solid-w wide" type="button" data-next>Siguiente<svg class="ic" aria-hidden="true"><use href="icons/ui.svg#chevron-right"/></svg></button>
     </section>
 
     <section class="ob-step" data-step="goal" hidden>
-      <span class="mono label-s">05 · Objetivo</span>
+      <span class="label-s">05 · Objetivo</span>
       <h2 class="ob-q" data-i18n="@qGoal">¿Qué <em>buscas</em>?</h2>
       <div class="ob-options list" data-group="objective">
         <button type="button" data-value="lose"><b>Perder peso</b><span>Déficit moderado de unas 500 kcal al día</span></button>
         <button type="button" data-value="keep"><b>Mantenerme</b><span>Comer lo que gastas</span></button>
         <button type="button" data-value="gain"><b>Ganar peso</b><span>Superávit suave de unas 300 kcal al día</span></button>
       </div>
-      <p class="note mono" id="obGoalNote"></p>
-      <button class="btn solid-w wide" type="button" data-next>Calcular</button>
+      <p class="note" id="obGoalNote"></p>
+      <button class="btn solid-w wide" type="button" data-next><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#fire"/></svg>Calcular</button>
     </section>
 
     <section class="ob-step" data-step="result" hidden>
-      <span class="mono label-s">Tu estimación diaria</span>
+      <span class="label-s">Tu estimación diaria</span>
       <canvas class="ob-field" id="obField" aria-hidden="true"></canvas>
       <p class="ob-kcal"><span id="obKcal">0</span> <span class="mono">kcal / día</span></p>
-      <ol class="ob-math mono" id="obMath"></ol>
-      <p class="note mono">Estimación orientativa con la ecuación de Mifflin-St Jeor: en una persona concreta puede desviarse un 10 % o más. Pésate durante 2–4 semanas y ajústala en Ajustes si tu peso no evoluciona como esperas. No sustituye el consejo de un profesional sanitario.</p>
-      <button class="btn solid-w wide" type="button" id="obFinish">Empezar a contar</button>
+      <ol class="ob-math" id="obMath"></ol>
+      <p class="note">Estimación orientativa con la ecuación de Mifflin-St Jeor: en una persona concreta puede desviarse un 10 % o más. Pésate durante 2–4 semanas y ajústala en Ajustes si tu peso no evoluciona como esperas. No sustituye el consejo de un profesional sanitario.</p>
+      <button class="btn solid-w wide" type="button" id="obFinish"><svg class="ic" aria-hidden="true"><use href="icons/ui.svg#check"/></svg>Empezar a contar</button>
     </section>
   </dialog>
 
-  <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- Entrada de la primera visita -->
   <div class="intro" id="intro" aria-hidden="true">
@@ -405,9 +460,9 @@
     <div class="intro-text">
       <div class="intro-word">GRANO<i class="brand-dot"></i></div>
       <p class="intro-tag serif-it"></p>
-      <p class="intro-hello mono"></p>
+      <p class="intro-hello"></p>
     </div>
-    <p class="intro-skip mono"></p>
+    <p class="intro-skip"></p>
   </div>
   <script type="module" src="app.js"></script>
 </body>

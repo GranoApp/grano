@@ -28,3 +28,25 @@ nav.legal a { font-family: "JetBrains Mono", monospace; font-size: .62rem; text-
 .langs { display: flex; gap: 14px; margin: 6px 0 0; font-family: var(--mono, ui-monospace, monospace); font-size: .7rem; letter-spacing: .06em; }
 .langs b { text-decoration: underline; text-underline-offset: 4px; }
 .langs a { opacity: .7; }
+
+/* Sistema visual común: fondo negro, grises para superficies y texto secundario, todo redondeado, texto legible. */
+body { font-family: "Archivo", system-ui, sans-serif; font-stretch: 100%; font-size: 1.02rem; line-height: 1.6; color: #c4c4c4; }
+strong, b { color: #fff; }
+a { color: #fff; text-underline-offset: 3px; }
+.top { font-family: "Archivo", system-ui, sans-serif; font-stretch: 100%; font-size: .85rem; text-transform: none; letter-spacing: 0; color: #8f8f8f; gap: 12px; flex-wrap: wrap; }
+.top a { border: 1px solid #3d3d3d; background: #1b1b1b; color: #fff; border-radius: 999px; padding: 12px 18px; font-weight: 650; }
+h1 { color: #fff; }
+h2 { color: #fff; font-stretch: 100%; text-transform: none; font-size: 1.2rem; border-top: 1px solid #2c2c2c; padding-top: 18px; margin-top: 40px; }
+.meta, .mono { font-family: "Archivo", system-ui, sans-serif; font-stretch: 100%; font-size: .85rem; text-transform: none; letter-spacing: 0; color: #8f8f8f; }
+.todo { border: 1px dashed #3d3d3d; border-radius: 8px; font-family: inherit; font-size: .85rem; }
+table { background: #111; border: 1px solid #2c2c2c; border-radius: 16px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: .95rem; }
+th, td { border-top: 1px solid #2c2c2c; padding: 10px 12px; }
+tr:first-child th, tr:first-child td { border-top: 0; }
+th { font-family: inherit; font-size: .85rem; text-transform: none; letter-spacing: 0; color: #fff; }
+.box { border: 1px solid #2c2c2c; background: #111; border-radius: 22px; padding: 16px 18px; }
+nav.legal { border-top: 1px solid #2c2c2c; padding-top: 18px; }
+nav.legal a { font-family: inherit; font-size: .9rem; text-transform: none; letter-spacing: 0; color: #c4c4c4; padding: 6px 0; }
+.langs { font-family: inherit; font-size: .85rem; gap: 8px; }
+.langs b, .langs a { display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px solid #3d3d3d; text-decoration: none; }
+.langs b { background: #fff; color: #000; border-color: #fff; }
+.langs a { opacity: 1; color: #c4c4c4; }

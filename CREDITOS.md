@@ -18,6 +18,10 @@ Todas bajo la [SIL Open Font License 1.1](https://openfontlicense.org/). El text
 - **Instrument Serif**: Copyright 2022 The Instrument Serif Project Authors.
 - **JetBrains Mono**: Copyright 2020 The JetBrains Mono Project Authors.
 
+## Iconos
+
+- **Iconos de la interfaz** (`public/icons/ui.svg`): pack «FREE» de SunGraphica ([sungraphica.itch.io](https://sungraphica.itch.io/)), más unos pocos propios dibujados en el mismo estilo. Icons: SunGraphica FREE pack, sungraphica.itch.io.
+
 ## Servicios
 
 - **Cloudflare Workers y Workers AI**: alojamiento e inteligencia artificial.
